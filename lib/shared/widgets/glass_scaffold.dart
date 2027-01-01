@@ -30,12 +30,24 @@ class GlassScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return Scaffold(
       resizeToAvoidBottomInset: resizeToAvoidBottomInset,
       drawer: drawer,
       body: Stack(
         children: [
-          Positioned.fill(child: body),
+          // Reserve the floating header's SafeArea height so titles/actions
+          // never collide with scrolling content or edge-to-edge insets.
+          Positioned.fill(
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 54),
+                child: body,
+              ),
+            ),
+          ),
           Positioned(
             top: 0,
             left: 0,
@@ -54,6 +66,7 @@ class GlassScaffold extends StatelessWidget {
                           onPressed: () => Scaffold.of(ctx).openDrawer(),
                         ),
                       ),
+                    if (showMenu && showBack) const SizedBox(width: 6),
                     if (showBack)
                       Builder(
                         builder: (ctx) => FloatingGlassButton(
@@ -71,32 +84,32 @@ class GlassScaffold extends StatelessWidget {
                           },
                         ),
                       ),
-                    if (showMenu && showBack) const SizedBox(width: 8),
+                    if (showMenu || showBack) const SizedBox(width: 8),
                     Expanded(
-                      child: title == null || title!.trim().isEmpty
-                          ? const SizedBox.shrink()
-                          : Center(
+                      child: LayoutBuilder(
+                        builder: (context, titleConstraints) {
+                          if (titleConstraints.maxWidth < 88) {
+                            return const SizedBox.shrink();
+                          }
+                          return Center(
+                            child: Semantics(
+                              header: true,
                               child: Container(
-                                constraints: const BoxConstraints(
-                                  maxWidth: 220,
-                                ),
+                                constraints: const BoxConstraints(maxWidth: 360),
                                 padding: const EdgeInsetsDirectional.fromSTEB(
                                   14,
-                                  9,
+                                  8,
                                   14,
-                                  9,
+                                  8,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .surfaceContainerHighest
+                                  color: scheme.surfaceContainerHighest
                                       .withValues(alpha: 0.72),
                                   borderRadius: BorderRadius.circular(999),
                                   border: Border.all(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onSurface
-                                        .withValues(alpha: 0.09),
+                                    color: scheme.onSurface.withValues(
+                                      alpha: 0.09,
+                                    ),
                                     width: 1,
                                   ),
                                 ),
@@ -104,11 +117,16 @@ class GlassScaffold extends StatelessWidget {
                                   title!,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.labelLarge,
+                                  textAlign: TextAlign.center,
+                                  style: theme.textTheme.labelLarge,
                                 ),
                               ),
                             ),
+                          );
+                        },
+                      ),
                     ),
+                    if (actions.isNotEmpty) const SizedBox(width: 8),
                     for (final action in actions) ...[
                       const SizedBox(width: 6),
                       action,
@@ -175,11 +193,15 @@ class GlassSegmentedPill<T> extends StatelessWidget {
           ),
         ],
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+      child: Wrap(
+        spacing: 2,
+        runSpacing: 2,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        alignment: WrapAlignment.center,
         children: [
           for (final option in options)
-            Flexible(
+            Tooltip(
+              message: option.$2,
               child: Semantics(
                 selected: option.$1 == selected,
                 button: true,
@@ -192,7 +214,7 @@ class GlassSegmentedPill<T> extends StatelessWidget {
                   child: InkWell(
                     onTap: () => onSelected(option.$1),
                     child: Padding(
-                      padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 8),
+                      padding: const EdgeInsetsDirectional.fromSTEB(11, 8, 11, 8),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -206,18 +228,15 @@ class GlassSegmentedPill<T> extends StatelessWidget {
                             ),
                             const SizedBox(width: 6),
                           ],
-                          Flexible(
-                            child: Text(
-                              option.$2,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.labelMedium
-                                  ?.copyWith(
-                                    color: scheme.onSurface.withValues(
-                                      alpha: option.$1 == selected ? 0.95 : 0.6,
-                                    ),
+                          Text(
+                            option.$2,
+                            maxLines: 1,
+                            style: Theme.of(context).textTheme.labelMedium
+                                ?.copyWith(
+                                  color: scheme.onSurface.withValues(
+                                    alpha: option.$1 == selected ? 0.95 : 0.6,
                                   ),
-                            ),
+                                ),
                           ),
                         ],
                       ),

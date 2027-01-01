@@ -7,6 +7,8 @@ class NotebookSummary {
     required this.updatedAt,
     required this.isArchived,
     required this.sourceCount,
+    this.indexedSourceCount = 0,
+    this.lastExportAt,
   });
 
   final String id;
@@ -16,4 +18,9 @@ class NotebookSummary {
   final int updatedAt;
   final bool isArchived;
   final int sourceCount;
+  final int indexedSourceCount;
+  final int? lastExportAt;
+
+  bool get hasIndexedSources =>
+      sourceCount > 0 && indexedSourceCount >= sourceCount;
 }

@@ -9,6 +9,8 @@ class PreferencesRepository {
 
   static const String themeModeKey = 'theme_mode';
   static const String localeModeKey = 'locale_mode';
+  static const String contrastPresetKey = 'contrast_preset';
+  static const String showToolJsonKey = 'show_tool_json';
 
   Future<String?> get(String key) async {
     final row = await (_db.select(_db.appPreferences)

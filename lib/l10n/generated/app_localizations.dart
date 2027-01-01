@@ -734,6 +734,12 @@ abstract class AppLocalizations {
   /// **'Switch Model'**
   String get errorTurnSwitchModel;
 
+  /// No description provided for @checkKeyAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Check API key'**
+  String get checkKeyAction;
+
   /// No description provided for @errorNoByokProfile.
   ///
   /// In en, this message translates to:
@@ -1765,6 +1771,690 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Skip'**
   String get skip;
+
+  /// No description provided for @settingsContrast.
+  ///
+  /// In en, this message translates to:
+  /// **'Contrast preset'**
+  String get settingsContrast;
+
+  /// No description provided for @contrastObsidian.
+  ///
+  /// In en, this message translates to:
+  /// **'Pure Obsidian Dark'**
+  String get contrastObsidian;
+
+  /// No description provided for @contrastCharcoal.
+  ///
+  /// In en, this message translates to:
+  /// **'Soft Charcoal Glass'**
+  String get contrastCharcoal;
+
+  /// No description provided for @contrastWhite.
+  ///
+  /// In en, this message translates to:
+  /// **'Pure White Light'**
+  String get contrastWhite;
+
+  /// No description provided for @showToolJson.
+  ///
+  /// In en, this message translates to:
+  /// **'Show raw tool JSON'**
+  String get showToolJson;
+
+  /// No description provided for @showToolJsonHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden by default. Display raw tool call payloads inside tool cards for debugging.'**
+  String get showToolJsonHint;
+
+  /// No description provided for @exportDiagnosticsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Export diagnostics'**
+  String get exportDiagnosticsTitle;
+
+  /// No description provided for @lastVerificationLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Last file-write verification'**
+  String get lastVerificationLabel;
+
+  /// No description provided for @verifiedStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified on disk'**
+  String get verifiedStatus;
+
+  /// No description provided for @failedStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Verification failed'**
+  String get failedStatus;
+
+  /// No description provided for @repairScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Repair missing-file index'**
+  String get repairScan;
+
+  /// No description provided for @repairScanResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked {checked}: {verified} verified, {removed} missing removed'**
+  String repairScanResult(int checked, int verified, int removed);
+
+  /// No description provided for @storageAccessLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage access'**
+  String get storageAccessLabel;
+
+  /// No description provided for @copyPath.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy path'**
+  String get copyPath;
+
+  /// No description provided for @pathCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Path copied'**
+  String get pathCopied;
+
+  /// No description provided for @revealFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Reveal folder'**
+  String get revealFolder;
+
+  /// No description provided for @errorExportVerifyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The exported file could not be verified on disk.'**
+  String get errorExportVerifyFailed;
+
+  /// No description provided for @errorExportEmptyFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing was written: the generated file was empty.'**
+  String get errorExportEmptyFile;
+
+  /// No description provided for @studioMenuTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Study Studio actions'**
+  String get studioMenuTitle;
+
+  /// No description provided for @studioFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get studioFilterAll;
+
+  /// No description provided for @studioFilterNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes'**
+  String get studioFilterNotes;
+
+  /// No description provided for @studioFilterSummaries.
+  ///
+  /// In en, this message translates to:
+  /// **'Summaries'**
+  String get studioFilterSummaries;
+
+  /// No description provided for @studioFilterFlashcards.
+  ///
+  /// In en, this message translates to:
+  /// **'Flashcards'**
+  String get studioFilterFlashcards;
+
+  /// No description provided for @studioFilterQuiz.
+  ///
+  /// In en, this message translates to:
+  /// **'Quizzes'**
+  String get studioFilterQuiz;
+
+  /// No description provided for @studioFilterAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio'**
+  String get studioFilterAudio;
+
+  /// No description provided for @studioFilterVisuals.
+  ///
+  /// In en, this message translates to:
+  /// **'Visuals'**
+  String get studioFilterVisuals;
+
+  /// No description provided for @flashcardShowAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to reveal answer'**
+  String get flashcardShowAnswer;
+
+  /// No description provided for @flashcardKnow.
+  ///
+  /// In en, this message translates to:
+  /// **'I know this'**
+  String get flashcardKnow;
+
+  /// No description provided for @flashcardReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Review again'**
+  String get flashcardReview;
+
+  /// No description provided for @flashcardProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Card {current} of {total}'**
+  String flashcardProgress(int current, int total);
+
+  /// No description provided for @quizScore.
+  ///
+  /// In en, this message translates to:
+  /// **'Score: {score}/{total}'**
+  String quizScore(int score, int total);
+
+  /// No description provided for @searchChats.
+  ///
+  /// In en, this message translates to:
+  /// **'Search chats'**
+  String get searchChats;
+
+  /// No description provided for @pinChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin chat'**
+  String get pinChat;
+
+  /// No description provided for @unpinChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpin chat'**
+  String get unpinChat;
+
+  /// No description provided for @pinnedChats.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned'**
+  String get pinnedChats;
+
+  /// No description provided for @retryExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry export'**
+  String get retryExport;
+
+  /// No description provided for @starterExplainConcept.
+  ///
+  /// In en, this message translates to:
+  /// **'Explain a concept simply'**
+  String get starterExplainConcept;
+
+  /// No description provided for @starterDraftPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft a step-by-step plan'**
+  String get starterDraftPlan;
+
+  /// No description provided for @starterSummarizeText.
+  ///
+  /// In en, this message translates to:
+  /// **'Summarize text I paste'**
+  String get starterSummarizeText;
+
+  /// No description provided for @starterNotebookKeyPoints.
+  ///
+  /// In en, this message translates to:
+  /// **'Key points from my sources'**
+  String get starterNotebookKeyPoints;
+
+  /// No description provided for @starterNotebookQuiz.
+  ///
+  /// In en, this message translates to:
+  /// **'Quiz me on this notebook'**
+  String get starterNotebookQuiz;
+
+  /// No description provided for @starterNotebookExplain.
+  ///
+  /// In en, this message translates to:
+  /// **'Explain the hardest topic'**
+  String get starterNotebookExplain;
+
+  /// No description provided for @agentThinking.
+  ///
+  /// In en, this message translates to:
+  /// **'Thinking…'**
+  String get agentThinking;
+
+  /// No description provided for @agentPlanTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Plan'**
+  String get agentPlanTitle;
+
+  /// No description provided for @copyMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get copyMessage;
+
+  /// No description provided for @copiedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied'**
+  String get copiedMessage;
+
+  /// No description provided for @speakMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Read aloud'**
+  String get speakMessage;
+
+  /// No description provided for @stopSpeaking.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get stopSpeaking;
+
+  /// No description provided for @contextMeterLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Context grounded'**
+  String get contextMeterLabel;
+
+  /// No description provided for @contextMeterValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} source chunks'**
+  String contextMeterValue(int count);
+
+  /// No description provided for @testConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'Test connection'**
+  String get testConnection;
+
+  /// No description provided for @connectionOk.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected'**
+  String get connectionOk;
+
+  /// No description provided for @connectionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection failed'**
+  String get connectionFailed;
+
+  /// No description provided for @filePreviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'File preview'**
+  String get filePreviewTitle;
+
+  /// No description provided for @missingFileBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Missing file'**
+  String get missingFileBadge;
+
+  /// No description provided for @batchSelect.
+  ///
+  /// In en, this message translates to:
+  /// **'Select'**
+  String get batchSelect;
+
+  /// No description provided for @batchDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get batchDone;
+
+  /// No description provided for @reIndex.
+  ///
+  /// In en, this message translates to:
+  /// **'Re-index'**
+  String get reIndex;
+
+  /// No description provided for @removeSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove selected'**
+  String get removeSelected;
+
+  /// No description provided for @storagePathLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage path'**
+  String get storagePathLabel;
+
+  /// No description provided for @indexedStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Indexed'**
+  String get indexedStatus;
+
+  /// No description provided for @lastExportLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Last export'**
+  String get lastExportLabel;
+
+  /// No description provided for @neverExported.
+  ///
+  /// In en, this message translates to:
+  /// **'Not exported yet'**
+  String get neverExported;
+
+  /// No description provided for @sourceIndexing.
+  ///
+  /// In en, this message translates to:
+  /// **'Indexing… {percent}%'**
+  String sourceIndexing(int percent);
+
+  /// No description provided for @zoomIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom in'**
+  String get zoomIn;
+
+  /// No description provided for @zoomOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom out'**
+  String get zoomOut;
+
+  /// No description provided for @resetZoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get resetZoom;
+
+  /// No description provided for @notebookHealth.
+  ///
+  /// In en, this message translates to:
+  /// **'Notebook health'**
+  String get notebookHealth;
+
+  /// No description provided for @addSourceFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Add sources to unlock Study Studio.'**
+  String get addSourceFirst;
+
+  /// No description provided for @exportedTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Exported and verified: {path}'**
+  String exportedTo(String path);
+
+  /// No description provided for @exportVerifiedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified'**
+  String get exportVerifiedBadge;
+
+  /// No description provided for @autoExportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Generated, but the automatic file export failed.'**
+  String get autoExportFailed;
+
+  /// No description provided for @shareFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get shareFile;
+
+  /// No description provided for @htmlPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview'**
+  String get htmlPreview;
+
+  /// No description provided for @closePreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get closePreview;
+
+  /// No description provided for @audioTranscript.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcript'**
+  String get audioTranscript;
+
+  /// No description provided for @markdownWrap.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrap'**
+  String get markdownWrap;
+
+  /// No description provided for @markdownNoWrap.
+  ///
+  /// In en, this message translates to:
+  /// **'No wrap'**
+  String get markdownNoWrap;
+
+  /// No description provided for @markdownCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get markdownCopy;
+
+  /// No description provided for @markdownCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied'**
+  String get markdownCopied;
+
+  /// No description provided for @toolExportAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Export'**
+  String get toolExportAction;
+
+  /// No description provided for @toolOpenAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get toolOpenAction;
+
+  /// No description provided for @notebooksArchived.
+  ///
+  /// In en, this message translates to:
+  /// **'Archived'**
+  String get notebooksArchived;
+
+  /// No description provided for @activeNotebooks.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get activeNotebooks;
+
+  /// No description provided for @noApiKeySet.
+  ///
+  /// In en, this message translates to:
+  /// **'No API key'**
+  String get noApiKeySet;
+
+  /// No description provided for @apiKeyHealthy.
+  ///
+  /// In en, this message translates to:
+  /// **'Key stored'**
+  String get apiKeyHealthy;
+
+  /// No description provided for @latencyLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Latency'**
+  String get latencyLabel;
+
+  /// No description provided for @modelLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Model'**
+  String get modelLabel;
+
+  /// No description provided for @mcpToolCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} tools'**
+  String mcpToolCount(int count);
+
+  /// No description provided for @mcpConnectionOk.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected'**
+  String get mcpConnectionOk;
+
+  /// No description provided for @mcpConnectionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection failed'**
+  String get mcpConnectionFailed;
+
+  /// No description provided for @branchCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Branch copy'**
+  String get branchCopy;
+
+  /// No description provided for @undone.
+  ///
+  /// In en, this message translates to:
+  /// **'Undone'**
+  String get undone;
+
+  /// No description provided for @archivedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Archived'**
+  String get archivedToast;
+
+  /// No description provided for @deletedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted'**
+  String get deletedToast;
+
+  /// No description provided for @sourcePreviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Source preview'**
+  String get sourcePreviewTitle;
+
+  /// No description provided for @sourcePreviewEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No indexed content to preview yet.'**
+  String get sourcePreviewEmpty;
+
+  /// No description provided for @selectedItems.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} selected'**
+  String selectedItems(int count);
+
+  /// No description provided for @citationHighlighted.
+  ///
+  /// In en, this message translates to:
+  /// **'Highlighted passage'**
+  String get citationHighlighted;
+
+  /// No description provided for @noSourcesForCitation.
+  ///
+  /// In en, this message translates to:
+  /// **'Source preview unavailable'**
+  String get noSourcesForCitation;
+
+  /// No description provided for @shortcutsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Keyboard shortcuts'**
+  String get shortcutsTitle;
+
+  /// No description provided for @shortcutsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Ctrl+K search · Ctrl+N new chat · Ctrl+/ shortcuts'**
+  String get shortcutsHint;
+
+  /// No description provided for @visibleSources.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing {shown} of {total}'**
+  String visibleSources(int shown, int total);
+
+  /// No description provided for @clearSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get clearSearch;
+
+  /// No description provided for @searchingSources.
+  ///
+  /// In en, this message translates to:
+  /// **'Search sources'**
+  String get searchingSources;
+
+  /// No description provided for @repairAllVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'All indexed files verified on disk.'**
+  String get repairAllVerified;
+
+  /// No description provided for @openInAppPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview in app'**
+  String get openInAppPreview;
+
+  /// No description provided for @notebookSlugHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved to Documents/QubitAgent/<Notebook>/'**
+  String get notebookSlugHint;
+
+  /// No description provided for @todayLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get todayLabel;
+
+  /// No description provided for @yesterdayLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday'**
+  String get yesterdayLabel;
+
+  /// No description provided for @renameNotebook.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get renameNotebook;
+
+  /// No description provided for @newNoteTitleDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Untitled note'**
+  String get newNoteTitleDefault;
+
+  /// No description provided for @generateWhiteboardDup.
+  ///
+  /// In en, this message translates to:
+  /// **'Whiteboard timeline'**
+  String get generateWhiteboardDup;
+
+  /// No description provided for @generateVisualDiagram.
+  ///
+  /// In en, this message translates to:
+  /// **'Visual diagram'**
+  String get generateVisualDiagram;
 }
 
 class _AppLocalizationsDelegate

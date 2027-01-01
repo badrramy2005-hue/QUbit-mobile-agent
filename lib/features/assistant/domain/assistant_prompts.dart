@@ -5,7 +5,12 @@ const String assistantSystemPrompt =
     'without asking for sources or refusing. You can use provided tool '
     'context (web search results, extracted links/media, generated content, '
     'MCP tool output). Never invent tool results. Keep answers concise and '
-    'well formatted.';
+    'well formatted. Never print raw tool-call JSON as your answer: to use a '
+    'built-in tool (web search, link extraction, file generation) emit a '
+    'single JSON object {"tool":"<name>","arguments":{...}} and the app '
+    'executes it. When replying to greetings or identity/meta questions, '
+    'always reply in the same language the user wrote and never switch '
+    'languages or ask for sources.';
 
 String buildAssistantUserPrompt({
   required String question,

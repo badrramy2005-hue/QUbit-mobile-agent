@@ -61,6 +61,60 @@ class ChatRepository {
     return id;
   }
 
+  /// Copies every message up to and including [upToMessageId] from [sessionId]
+  /// into a new general chat session, preserving citations.
+  Future<String> forkGeneralSession({
+    required String sessionId,
+    required String upToMessageId,
+  }) async {
+    final source = await getSession(sessionId);
+    final branchId = await createGeneralSession(
+      title: source == null ? 'Branch copy' : '${source.title} (branch)',
+    );
+    final rows = await _db
+        .customSelect(
+          'SELECT * FROM chat_messages WHERE session_id = ? '
+          'ORDER BY created_at ASC, id ASC',
+          variables: [Variable.withString(sessionId)],
+        )
+        .get();
+    final now = DateTime.now().millisecondsSinceEpoch;
+    var lastCreatedAt = now;
+    await _db.transaction(() async {
+      for (final row in rows) {
+        final originalId = row.read<String>('id');
+        final newMessageId = newId();
+        lastCreatedAt = lastCreatedAt + 1;
+        await _db.customStatement(
+          'INSERT INTO chat_messages (id, session_id, turn_id, role, content, '
+          'model_id, tool_trace_json, status, error_code, created_at) '
+          'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [
+            newMessageId,
+            branchId,
+            row.data['turn_id'],
+            row.data['role'],
+            row.data['content'],
+            row.data['model_id'],
+            row.data['tool_trace_json'],
+            row.data['status'],
+            row.data['error_code'],
+            lastCreatedAt,
+          ],
+        );
+        await _db.customStatement(
+          'INSERT INTO message_citations (id, message_id, source_id, chunk_id, '
+          'quote_snippet, order_index) '
+          'SELECT ?, ?, source_id, chunk_id, quote_snippet, order_index '
+          'FROM message_citations WHERE message_id = ?',
+          [newId(), newMessageId, originalId],
+        );
+        if (originalId == upToMessageId) break;
+      }
+    });
+    return branchId;
+  }
+
   Future<ChatSessionEntity?> getLatestGeneralSession() async {
     final row =
         await (_db.select(_db.chatSessions)
@@ -139,6 +193,105 @@ class ChatRepository {
         'DELETE FROM chat_sessions WHERE id = ?',
         [sessionId],
       );
+    });
+  }
+
+  /// Captures a session with its messages and citations so a swipe-delete can
+  /// be undone from the snackbar.
+  Future<Map<String, dynamic>?> backupSession(String sessionId) async {
+    final session = await getSession(sessionId);
+    if (session == null) return null;
+    final messages = await _db
+        .customSelect(
+          'SELECT * FROM chat_messages WHERE session_id = ? '
+          'ORDER BY created_at ASC, id ASC',
+          variables: [Variable.withString(sessionId)],
+        )
+        .get();
+    final citations = await _db
+        .customSelect(
+          'SELECT mc.* FROM message_citations mc '
+          'JOIN chat_messages m ON m.id = mc.message_id '
+          'WHERE m.session_id = ?',
+          variables: [Variable.withString(sessionId)],
+        )
+        .get();
+    return {
+      'session': {
+        'id': session.id,
+        'scope': session.scope,
+        'notebook_id': session.notebookId,
+        'grounding_mode': session.groundingMode,
+        'title': session.title,
+        'created_at': session.createdAt,
+        'updated_at': session.updatedAt,
+      },
+      'messages': [for (final row in messages) Map<String, dynamic>.from(row.data)],
+      'citations': [
+        for (final row in citations) Map<String, dynamic>.from(row.data),
+      ],
+    };
+  }
+
+  Future<void> restoreSession(Map<String, dynamic> backup) async {
+    final session = Map<String, dynamic>.from(backup['session'] as Map);
+    final messages = (backup['messages'] as List? ?? const [])
+        .cast<Map>()
+        .map((m) => Map<String, dynamic>.from(m))
+        .toList();
+    final citations = (backup['citations'] as List? ?? const [])
+        .cast<Map>()
+        .map((m) => Map<String, dynamic>.from(m))
+        .toList();
+    await _db.transaction(() async {
+      await _db.customStatement(
+        'INSERT OR REPLACE INTO chat_sessions '
+        '(id, scope, notebook_id, grounding_mode, title, created_at, updated_at) '
+        'VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [
+          session['id'],
+          session['scope'],
+          session['notebook_id'],
+          session['grounding_mode'],
+          session['title'],
+          session['created_at'],
+          session['updated_at'],
+        ],
+      );
+      for (final m in messages) {
+        await _db.customStatement(
+          'INSERT OR REPLACE INTO chat_messages '
+          '(id, session_id, turn_id, role, content, model_id, tool_trace_json, '
+          'status, error_code, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [
+            m['id'],
+            m['session_id'],
+            m['turn_id'],
+            m['role'],
+            m['content'],
+            m['model_id'],
+            m['tool_trace_json'],
+            m['status'],
+            m['error_code'],
+            m['created_at'],
+          ],
+        );
+      }
+      for (final c in citations) {
+        await _db.customStatement(
+          'INSERT OR REPLACE INTO message_citations '
+          '(id, message_id, source_id, chunk_id, quote_snippet, order_index) '
+          'VALUES (?, ?, ?, ?, ?, ?)',
+          [
+            c['id'],
+            c['message_id'],
+            c['source_id'],
+            c['chunk_id'],
+            c['quote_snippet'],
+            c['order_index'],
+          ],
+        );
+      }
     });
   }
 

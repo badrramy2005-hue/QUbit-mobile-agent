@@ -346,6 +346,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errorTurnSwitchModel => 'Switch Model';
 
   @override
+  String get checkKeyAction => 'Check API key';
+
+  @override
   String get errorNoByokProfile =>
       'Add and enable an AI profile in settings first.';
 
@@ -891,4 +894,369 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get skip => 'Skip';
+
+  @override
+  String get settingsContrast => 'Contrast preset';
+
+  @override
+  String get contrastObsidian => 'Pure Obsidian Dark';
+
+  @override
+  String get contrastCharcoal => 'Soft Charcoal Glass';
+
+  @override
+  String get contrastWhite => 'Pure White Light';
+
+  @override
+  String get showToolJson => 'Show raw tool JSON';
+
+  @override
+  String get showToolJsonHint =>
+      'Hidden by default. Display raw tool call payloads inside tool cards for debugging.';
+
+  @override
+  String get exportDiagnosticsTitle => 'Export diagnostics';
+
+  @override
+  String get lastVerificationLabel => 'Last file-write verification';
+
+  @override
+  String get verifiedStatus => 'Verified on disk';
+
+  @override
+  String get failedStatus => 'Verification failed';
+
+  @override
+  String get repairScan => 'Repair missing-file index';
+
+  @override
+  String repairScanResult(int checked, int verified, int removed) {
+    return 'Checked $checked: $verified verified, $removed missing removed';
+  }
+
+  @override
+  String get storageAccessLabel => 'Storage access';
+
+  @override
+  String get copyPath => 'Copy path';
+
+  @override
+  String get pathCopied => 'Path copied';
+
+  @override
+  String get revealFolder => 'Reveal folder';
+
+  @override
+  String get errorExportVerifyFailed =>
+      'The exported file could not be verified on disk.';
+
+  @override
+  String get errorExportEmptyFile =>
+      'Nothing was written: the generated file was empty.';
+
+  @override
+  String get studioMenuTitle => 'Study Studio actions';
+
+  @override
+  String get studioFilterAll => 'All';
+
+  @override
+  String get studioFilterNotes => 'Notes';
+
+  @override
+  String get studioFilterSummaries => 'Summaries';
+
+  @override
+  String get studioFilterFlashcards => 'Flashcards';
+
+  @override
+  String get studioFilterQuiz => 'Quizzes';
+
+  @override
+  String get studioFilterAudio => 'Audio';
+
+  @override
+  String get studioFilterVisuals => 'Visuals';
+
+  @override
+  String get flashcardShowAnswer => 'Tap to reveal answer';
+
+  @override
+  String get flashcardKnow => 'I know this';
+
+  @override
+  String get flashcardReview => 'Review again';
+
+  @override
+  String flashcardProgress(int current, int total) {
+    return 'Card $current of $total';
+  }
+
+  @override
+  String quizScore(int score, int total) {
+    return 'Score: $score/$total';
+  }
+
+  @override
+  String get searchChats => 'Search chats';
+
+  @override
+  String get pinChat => 'Pin chat';
+
+  @override
+  String get unpinChat => 'Unpin chat';
+
+  @override
+  String get pinnedChats => 'Pinned';
+
+  @override
+  String get retryExport => 'Retry export';
+
+  @override
+  String get starterExplainConcept => 'Explain a concept simply';
+
+  @override
+  String get starterDraftPlan => 'Draft a step-by-step plan';
+
+  @override
+  String get starterSummarizeText => 'Summarize text I paste';
+
+  @override
+  String get starterNotebookKeyPoints => 'Key points from my sources';
+
+  @override
+  String get starterNotebookQuiz => 'Quiz me on this notebook';
+
+  @override
+  String get starterNotebookExplain => 'Explain the hardest topic';
+
+  @override
+  String get agentThinking => 'Thinking…';
+
+  @override
+  String get agentPlanTitle => 'Plan';
+
+  @override
+  String get copyMessage => 'Copy';
+
+  @override
+  String get copiedMessage => 'Copied';
+
+  @override
+  String get speakMessage => 'Read aloud';
+
+  @override
+  String get stopSpeaking => 'Stop';
+
+  @override
+  String get contextMeterLabel => 'Context grounded';
+
+  @override
+  String contextMeterValue(int count) {
+    return '$count source chunks';
+  }
+
+  @override
+  String get testConnection => 'Test connection';
+
+  @override
+  String get connectionOk => 'Connected';
+
+  @override
+  String get connectionFailed => 'Connection failed';
+
+  @override
+  String get filePreviewTitle => 'File preview';
+
+  @override
+  String get missingFileBadge => 'Missing file';
+
+  @override
+  String get batchSelect => 'Select';
+
+  @override
+  String get batchDone => 'Done';
+
+  @override
+  String get reIndex => 'Re-index';
+
+  @override
+  String get removeSelected => 'Remove selected';
+
+  @override
+  String get storagePathLabel => 'Storage path';
+
+  @override
+  String get indexedStatus => 'Indexed';
+
+  @override
+  String get lastExportLabel => 'Last export';
+
+  @override
+  String get neverExported => 'Not exported yet';
+
+  @override
+  String sourceIndexing(int percent) {
+    return 'Indexing… $percent%';
+  }
+
+  @override
+  String get zoomIn => 'Zoom in';
+
+  @override
+  String get zoomOut => 'Zoom out';
+
+  @override
+  String get resetZoom => 'Reset';
+
+  @override
+  String get notebookHealth => 'Notebook health';
+
+  @override
+  String get addSourceFirst => 'Add sources to unlock Study Studio.';
+
+  @override
+  String exportedTo(String path) {
+    return 'Exported and verified: $path';
+  }
+
+  @override
+  String get exportVerifiedBadge => 'Verified';
+
+  @override
+  String get autoExportFailed =>
+      'Generated, but the automatic file export failed.';
+
+  @override
+  String get shareFile => 'Share';
+
+  @override
+  String get htmlPreview => 'Preview';
+
+  @override
+  String get closePreview => 'Close';
+
+  @override
+  String get audioTranscript => 'Transcript';
+
+  @override
+  String get markdownWrap => 'Wrap';
+
+  @override
+  String get markdownNoWrap => 'No wrap';
+
+  @override
+  String get markdownCopy => 'Copy';
+
+  @override
+  String get markdownCopied => 'Copied';
+
+  @override
+  String get toolExportAction => 'Export';
+
+  @override
+  String get toolOpenAction => 'Open';
+
+  @override
+  String get notebooksArchived => 'Archived';
+
+  @override
+  String get activeNotebooks => 'Active';
+
+  @override
+  String get noApiKeySet => 'No API key';
+
+  @override
+  String get apiKeyHealthy => 'Key stored';
+
+  @override
+  String get latencyLabel => 'Latency';
+
+  @override
+  String get modelLabel => 'Model';
+
+  @override
+  String mcpToolCount(int count) {
+    return '$count tools';
+  }
+
+  @override
+  String get mcpConnectionOk => 'Connected';
+
+  @override
+  String get mcpConnectionFailed => 'Connection failed';
+
+  @override
+  String get branchCopy => 'Branch copy';
+
+  @override
+  String get undone => 'Undone';
+
+  @override
+  String get archivedToast => 'Archived';
+
+  @override
+  String get deletedToast => 'Deleted';
+
+  @override
+  String get sourcePreviewTitle => 'Source preview';
+
+  @override
+  String get sourcePreviewEmpty => 'No indexed content to preview yet.';
+
+  @override
+  String selectedItems(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String get citationHighlighted => 'Highlighted passage';
+
+  @override
+  String get noSourcesForCitation => 'Source preview unavailable';
+
+  @override
+  String get shortcutsTitle => 'Keyboard shortcuts';
+
+  @override
+  String get shortcutsHint =>
+      'Ctrl+K search · Ctrl+N new chat · Ctrl+/ shortcuts';
+
+  @override
+  String visibleSources(int shown, int total) {
+    return 'Showing $shown of $total';
+  }
+
+  @override
+  String get clearSearch => 'Clear';
+
+  @override
+  String get searchingSources => 'Search sources';
+
+  @override
+  String get repairAllVerified => 'All indexed files verified on disk.';
+
+  @override
+  String get openInAppPreview => 'Preview in app';
+
+  @override
+  String get notebookSlugHint => 'Saved to Documents/QubitAgent/<Notebook>/';
+
+  @override
+  String get todayLabel => 'Today';
+
+  @override
+  String get yesterdayLabel => 'Yesterday';
+
+  @override
+  String get renameNotebook => 'Rename';
+
+  @override
+  String get newNoteTitleDefault => 'Untitled note';
+
+  @override
+  String get generateWhiteboardDup => 'Whiteboard timeline';
+
+  @override
+  String get generateVisualDiagram => 'Visual diagram';
 }

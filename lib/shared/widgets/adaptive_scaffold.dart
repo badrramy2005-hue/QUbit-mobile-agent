@@ -43,7 +43,7 @@ class _AdaptiveScaffoldState extends State<AdaptiveScaffold> {
             drawer: const GlassSideBar(),
             actions: widget.actions,
             body: Padding(
-              padding: const EdgeInsets.only(top: 62),
+              padding: const EdgeInsets.only(top: 8),
               child: Row(
                 children: [
                   SizedBox(width: 290, child: widget.sourcesPane),
@@ -82,7 +82,7 @@ class _AdaptiveScaffoldState extends State<AdaptiveScaffold> {
             ],
           ),
           body: Padding(
-            padding: const EdgeInsets.only(top: 62, bottom: 74),
+            padding: const EdgeInsets.only(top: 8, bottom: 74),
             child: IndexedStack(
               index: _index,
               children: [widget.sourcesPane, widget.chatPane, widget.studioPane],

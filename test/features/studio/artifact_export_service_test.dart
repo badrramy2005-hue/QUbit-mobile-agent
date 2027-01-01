@@ -131,6 +131,181 @@ void main() {
     return utf8.decode(await file.readAsBytes());
   }
 
+  test('exports a verified non-empty external file for every Studio action', () async {
+    final samples = <(String, String, Map<String, dynamic>)>[
+      (
+        'note',
+        'My note',
+        {'title': 'My note', 'content': 'Cell notes', 'pinned': true},
+      ),
+      (
+        'summary',
+        'Summary',
+        {
+          'kind': 'summary',
+          'title': 'Summary',
+          'sections': [
+            {'heading': 'Intro', 'bullets': ['Cells have mitochondria.']},
+          ],
+        },
+      ),
+      (
+        'summary',
+        'Study guide',
+        {
+          'kind': 'study_guide',
+          'title': 'Study guide',
+          'sections': [
+            {'heading': 'Key idea', 'bullets': ['Energy conversion.']},
+          ],
+        },
+      ),
+      (
+        'summary',
+        'Concept outline',
+        {
+          'kind': 'outline',
+          'title': 'Concept outline',
+          'sections': [
+            {'heading': 'Part A', 'bullets': ['ATP']},
+          ],
+        },
+      ),
+      (
+        'flashcards',
+        'Cards',
+        {
+          'title': 'Cards',
+          'cards': [
+            {'front': 'Q', 'back': 'A'},
+          ],
+        },
+      ),
+      (
+        'quiz',
+        'MCQ quiz',
+        {
+          'title': 'MCQ quiz',
+          'questions': [
+            {
+              'type': 'mcq',
+              'question': 'Which organelle?',
+              'options': ['Nucleus', 'Mitochondria'],
+              'correctIndex': 1,
+              'rationale': 'Energy.',
+            },
+          ],
+        },
+      ),
+      (
+        'quiz',
+        'True false quiz',
+        {
+          'title': 'True false quiz',
+          'questions': [
+            {
+              'type': 'true_false',
+              'question': 'Cells have DNA.',
+              'correctBool': true,
+              'rationale': 'Yes.',
+            },
+          ],
+        },
+      ),
+      (
+        'audio',
+        'Audio monologue',
+        {
+          'title': 'Audio monologue',
+          'mode': 'monologue',
+          'segments': [
+            {'speaker': 'Narrator', 'text': 'Hello learners.'},
+          ],
+        },
+      ),
+      (
+        'audio',
+        'Audio dialogue',
+        {
+          'title': 'Audio dialogue',
+          'mode': 'dialogue',
+          'segments': [
+            {'speaker': 'Host', 'text': 'Question?'},
+            {'speaker': 'Guest', 'text': 'Answer.'},
+          ],
+        },
+      ),
+      (
+        'whiteboard',
+        'Timeline',
+        {
+          'title': 'Timeline',
+          'steps': [
+            {
+              'title': 'Step 1',
+              'primitives': [
+                {
+                  'type': 'node',
+                  'x': 10,
+                  'y': 10,
+                  'w': 100,
+                  'h': 50,
+                  'label': 'A',
+                },
+              ],
+            },
+          ],
+        },
+      ),
+      (
+        'image',
+        'Diagram',
+        {
+          'mode': 'mermaid',
+          'prompt': 'Cell',
+          'mermaid': 'flowchart TD\n  A[Cell] --> B[Energy]',
+          'citations': ['Cells.pdf (p. 1)'],
+        },
+      ),
+    ];
+
+    for (final sample in samples) {
+      final artifact = await insert(sample.$1, sample.$2, sample.$3);
+      final result = await service.exportDefault(
+        artifact: artifact,
+        notebookTitle: 'Biology',
+        languageCode: 'en',
+      );
+      final file = File(
+        '${tempDir.path}${Platform.pathSeparator}'
+        '${result.relativePath.replaceAll('/', Platform.pathSeparator)}',
+      );
+      expect(file.existsSync(), isTrue, reason: result.relativePath);
+      expect(await file.length(), greaterThan(0), reason: sample.$2);
+      expect(result.record.sizeBytes, greaterThan(0), reason: sample.$2);
+      expect(result.record.artifactId, artifact.id);
+      expect(result.record.notebookId, 'nb1');
+      expect(
+        result.relativePath,
+        contains('QubitAgent/Biology'),
+        reason: sample.$2,
+      );
+    }
+
+    final indexed = await exportedFiles.getExportedFiles();
+    expect(indexed, hasLength(samples.length));
+    expect(indexed.every((e) => e.sizeBytes > 0), isTrue);
+    expect(
+      indexed.map((e) => e.format).toSet(),
+      containsAll(<String>['md', 'html']),
+    );
+    for (final record in indexed) {
+      final verification = await manager.verifyRecord(record);
+      expect(verification.verified, isTrue, reason: record.fileName);
+      expect(verification.sizeBytes, greaterThan(0), reason: record.fileName);
+    }
+  });
+
   test('formatsFor keeps the primary export format first', () {
     StudioArtifact artifact(String type, [Map<String, dynamic>? payload]) {
       return StudioArtifact(

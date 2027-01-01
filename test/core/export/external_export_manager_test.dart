@@ -91,6 +91,9 @@ void main() {
         expect(args['bytes'], bytes);
         return '$treeUri/document/primary%3AQubitAgent%2FNotebook%2FSummary%2FTitle_20260101.html';
       }
+      if (call.method == 'verifyFile') {
+        return {'exists': true, 'size': 4, 'readable': true};
+      }
       return null;
     };
 
@@ -113,25 +116,109 @@ void main() {
     final stored = await repository.getExportedFiles();
     expect(stored, hasLength(1));
     expect(stored.single.id, result.record.id);
-    expect(calls.map((c) => c.method), ['writeFile']);
+    expect(
+      calls.map((c) => c.method),
+      ['writeFile', 'verifyFile'],
+    );
+    final verification = await manager.getLastVerification();
+    expect(verification?.verified, isTrue);
+    expect(verification?.sizeBytes, 4);
   });
 
-  test('writeFile requires a configured export directory', () async {
+  test('writeFile defaults to public Documents and verifies file on disk', () async {
+    final docs = Directory.systemTemp.createTempSync('qubit_docs_test_');
+    addTearDown(() => docs.deleteSync(recursive: true));
+    final desktop = ExternalExportManager(
+      repository: repository,
+      preferences: preferences,
+      platformOverride: TargetPlatform.windows,
+      documentsDirectoryProvider: () async => docs,
+    );
+    final bytes = Uint8List.fromList([1, 2, 3, 4, 5]);
+    final result = await desktop.writeFile(
+      relativeFolder: 'QubitAgent/Bio/Summary',
+      fileName: 'a.html',
+      bytes: bytes,
+      format: 'html',
+      notebookId: 'nb1',
+    );
+    final file = File(
+      '${docs.path}${Platform.pathSeparator}QubitAgent'
+      '${Platform.pathSeparator}Bio${Platform.pathSeparator}Summary'
+      '${Platform.pathSeparator}a.html',
+    );
+    expect(file.existsSync(), isTrue);
+    expect(file.lengthSync(), 5);
+    expect(result.record.externalUri, file.uri.toString());
+    expect(result.record.sizeBytes, 5);
+    final verification = await desktop.getLastVerification();
+    expect(verification?.verified, isTrue);
+    final scan = await desktop.repairIndex();
+    expect(scan.checked, 1);
+    expect(scan.verified, 1);
+    expect(scan.missingRemoved, 0);
+    // A vanished file is pruned from the index by the repair scan.
+    file.deleteSync();
+    final repaired = await desktop.repairIndex();
+    expect(repaired.missingRemoved, 1);
+    expect(await repository.getExportedFiles(), isEmpty);
+  });
+
+  test('Android default folder uses writeDefaultFile and verifies through channel', () async {
+    final bytes = Uint8List.fromList([7, 7, 7]);
+    handler = (call) async {
+      if (call.method == 'writeDefaultFile') {
+        final args = Map<String, dynamic>.from(call.arguments as Map);
+        expect(args['relativePath'], 'QubitAgent/Bio/Note');
+        expect(args['fileName'], 'n.md');
+        expect(args['bytes'], bytes);
+        return 'content://media/external/file/42';
+      }
+      if (call.method == 'verifyFile') {
+        final args = Map<String, dynamic>.from(call.arguments as Map);
+        expect(args['uri'], 'content://media/external/file/42');
+        return {'exists': true, 'size': 3, 'readable': true};
+      }
+      return null;
+    };
+    final result = await manager.writeFile(
+      relativeFolder: 'QubitAgent/Bio/Note',
+      fileName: 'n.md',
+      bytes: bytes,
+      format: 'md',
+      notebookId: 'nb1',
+    );
+    expect(result.record.externalUri, 'content://media/external/file/42');
+    expect(result.record.sizeBytes, 3);
+    expect(calls.map((c) => c.method), ['writeDefaultFile', 'verifyFile']);
+  });
+
+  test('failed post-write verification never indexes the export', () async {
+    handler = (call) async {
+      if (call.method == 'writeDefaultFile') {
+        return 'content://media/external/file/empty';
+      }
+      if (call.method == 'verifyFile') {
+        return {'exists': true, 'size': 0, 'readable': true};
+      }
+      return null;
+    };
     await expectLater(
       manager.writeFile(
-        relativeFolder: 'Notebook/Summary',
-        fileName: 'a.html',
-        bytes: Uint8List(1),
-        format: 'html',
+        relativeFolder: 'QubitAgent/Bio/Note',
+        fileName: 'a.md',
+        bytes: Uint8List.fromList([1]),
+        format: 'md',
       ),
       throwsA(
         isA<ExportDirectoryException>().having(
           (e) => e.code,
           'code',
-          'export_directory_not_set',
+          'export_verify_failed',
         ),
       ),
     );
+    expect(await repository.getExportedFiles(), isEmpty);
   });
 
   test('channel failures map to export_write_failed without leaking details', () async {
@@ -168,6 +255,9 @@ void main() {
       if (call.method == 'shareFile') return true;
       if (call.method == 'deleteFile') return true;
       if (call.method == 'writeFile') return uri;
+      if (call.method == 'verifyFile') {
+        return {'exists': true, 'size': 2, 'readable': true};
+      }
       return null;
     };
 

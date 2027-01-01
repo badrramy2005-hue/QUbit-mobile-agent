@@ -1,12 +1,15 @@
 import 'dart:convert';
-import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import '../../../app/di/providers.dart';
+import '../../../core/export/external_export_manager.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../shared/widgets/glass_scaffold.dart';
 import '../../../shared/widgets/glass_side_bar.dart';
@@ -24,8 +27,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   final TextEditingController _searchEndpoint = TextEditingController();
   final TextEditingController _searchKey = TextEditingController();
   String? _exportDirectoryUri;
+  String? _rootLabel;
+  String? _storageStatus;
+  ExportVerification? _lastVerification;
   bool _hasSearchKey = false;
   bool _loaded = false;
+  bool _scanning = false;
 
   @override
   void initState() {
@@ -34,15 +41,20 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   }
 
   Future<void> _loadAsync() async {
-    final exportUri = await ref
-        .read(externalExportManagerProvider)
-        .getExportDirectoryUri();
+    final manager = ref.read(externalExportManagerProvider);
+    final exportUri = await manager.getExportDirectoryUri();
+    final root = await manager.effectiveExportRootLabel();
+    final status = await manager.storageAccessStatus();
+    final verification = await manager.getLastVerification();
     final search = ref.read(webSearchServiceProvider);
     final endpoint = await search.getEndpoint();
     final hasKey = await search.hasApiKey();
     if (!mounted) return;
     setState(() {
       _exportDirectoryUri = exportUri;
+      _rootLabel = root;
+      _storageStatus = status;
+      _lastVerification = verification;
       _searchEndpoint.text = endpoint;
       _hasSearchKey = hasKey;
       _loaded = true;
@@ -78,6 +90,63 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         .setExportDirectoryUri(null);
     if (!mounted) return;
     setState(() => _exportDirectoryUri = null);
+    await _loadAsync();
+  }
+
+  Future<void> _copyRoot() async {
+    final l10n = AppLocalizations.of(context);
+    final root = _rootLabel;
+    if (root == null) return;
+    await Clipboard.setData(ClipboardData(text: root));
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(l10n.pathCopied)));
+  }
+
+  Future<void> _revealFolder() async {
+    final l10n = AppLocalizations.of(context);
+    final ok = await ref
+        .read(externalExportManagerProvider)
+        .revealExportFolder();
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.openFailed)));
+    }
+  }
+
+  Future<void> _repairScan() async {
+    if (_scanning) return;
+    final l10n = AppLocalizations.of(context);
+    setState(() => _scanning = true);
+    try {
+      final report = await ref
+          .read(externalExportManagerProvider)
+          .repairIndex();
+      if (!mounted) return;
+      await _loadAsync();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            l10n.repairScanResult(
+              report.checked,
+              report.verified,
+              report.missingRemoved + report.emptyRemoved,
+            ),
+          ),
+        ),
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l10n.errorUnknown)));
+      }
+    } finally {
+      if (mounted) setState(() => _scanning = false);
+    }
   }
 
   Future<void> _saveSearch() async {
@@ -206,7 +275,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       title: l10n.settingsTitle,
       drawer: const GlassSideBar(),
       body: ListView(
-        padding: const EdgeInsetsDirectional.fromSTEB(14, 76, 14, 32),
+        padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 14, 32),
         children: [
           _SettingsCard(
             child: Column(
@@ -221,7 +290,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     overflow: TextOverflow.ellipsis,
                   ),
                   trailing: Icon(
-                    Directionality.of(context) == TextDirection.rtl
+                    Directionality.of(context) == ui.TextDirection.rtl
                         ? Icons.chevron_left
                         : Icons.chevron_right,
                   ),
@@ -238,7 +307,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     overflow: TextOverflow.ellipsis,
                   ),
                   trailing: Icon(
-                    Directionality.of(context) == TextDirection.rtl
+                    Directionality.of(context) == ui.TextDirection.rtl
                         ? Icons.chevron_left
                         : Icons.chevron_right,
                   ),
@@ -252,19 +321,35 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  l10n.exportDirectoryLabel,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        l10n.exportDirectoryLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                    if (_storageStatus != null)
+                      Text(
+                        _storageStatus!,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  hasDirectory
-                      ? Uri.decodeComponent(_exportDirectoryUri!)
-                      : (_loaded
-                            ? l10n.exportDirectoryNotSet
-                            : l10n.exporting),
+                  _rootLabel ??
+                      (hasDirectory
+                          ? Uri.decodeComponent(_exportDirectoryUri!)
+                          : (_loaded
+                                ? l10n.exportDirectoryNotSet
+                                : l10n.exporting)),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodySmall,
@@ -284,7 +369,99 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         onPressed: _resetFolder,
                         child: Text(l10n.resetFolder),
                       ),
+                    OutlinedButton.icon(
+                      onPressed: _copyRoot,
+                      icon: const Icon(Icons.copy_outlined, size: 16),
+                      label: Text(l10n.copyPath),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _revealFolder,
+                      icon: const Icon(Icons.folder_shared_outlined, size: 16),
+                      label: Text(l10n.revealFolder),
+                    ),
                   ],
+                ),
+                const SizedBox(height: 12),
+                Divider(
+                  height: 1,
+                  color: scheme.onSurface.withValues(alpha: 0.08),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  l10n.exportDiagnosticsTitle,
+                  style: theme.textTheme.titleSmall,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  l10n.storageAccessLabel,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                Text(
+                  _storageStatus ?? '—',
+                  style: theme.textTheme.bodySmall,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  l10n.lastVerificationLabel,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                if (_lastVerification == null)
+                  Text(
+                    l10n.neverExported,
+                    style: theme.textTheme.bodySmall,
+                  )
+                else
+                  Row(
+                    children: [
+                      Icon(
+                        _lastVerification!.verified
+                            ? Icons.verified_outlined
+                            : Icons.error_outline,
+                        size: 15,
+                        color: _lastVerification!.verified
+                            ? scheme.primary
+                            : scheme.error,
+                      ),
+                      const SizedBox(width: 5),
+                      Expanded(
+                        child: Text(
+                          '${_lastVerification!.verified ? l10n.verifiedStatus : l10n.failedStatus}'
+                          ' · ${_sizeLabelBytes(_lastVerification!.sizeBytes)}'
+                          ' · ${DateFormat.yMMMd(Localizations.localeOf(context).toLanguageTag()).add_Hm().format(DateTime.fromMillisecondsSinceEpoch(_lastVerification!.timestamp))}',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ),
+                    ],
+                  ),
+                if (_lastVerification != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      _lastVerification!.path,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: _scanning ? null : _repairScan,
+                  icon: _scanning
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.healing_outlined, size: 16),
+                  label: Text(l10n.repairScan),
                 ),
               ],
             ),
@@ -342,6 +519,42 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(l10n.settingsTheme, style: theme.textTheme.titleSmall),
+                const SizedBox(height: 8),
+                Text(
+                  l10n.settingsContrast,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final preset in AppContrastPreset.values)
+                      ChoiceChip(
+                        label: Text(switch (preset) {
+                          AppContrastPreset.obsidian => l10n.contrastObsidian,
+                          AppContrastPreset.charcoal => l10n.contrastCharcoal,
+                          AppContrastPreset.white => l10n.contrastWhite,
+                        }),
+                        selected: settings.contrastPreset == preset,
+                        onSelected: (_) => controller.setContrastPreset(preset),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  secondary: const Icon(Icons.data_object_outlined),
+                  title: Text(l10n.showToolJson),
+                  subtitle: Text(
+                    l10n.showToolJsonHint,
+                    style: theme.textTheme.bodySmall,
+                  ),
+                  value: settings.showToolJson,
+                  onChanged: (value) => controller.setShowToolJson(value),
+                ),
                 RadioGroup<ThemeMode>(
                   groupValue: settings.themeMode,
                   onChanged: (value) {
@@ -421,6 +634,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       ),
     );
   }
+}
+
+String _sizeLabelBytes(int bytes) {
+  if (bytes < 1024) return '$bytes B';
+  if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+  return '${(bytes / (1024 * 1024)).toStringAsFixed(2)} MB';
 }
 
 class _SettingsCard extends StatelessWidget {

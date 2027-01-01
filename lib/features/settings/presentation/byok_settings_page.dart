@@ -20,6 +20,11 @@ class ByokSettingsPage extends ConsumerStatefulWidget {
 
 class _ByokSettingsPageState extends ConsumerState<ByokSettingsPage> {
   String? _activeId;
+  ByokProfile? _activeProfile;
+  bool _activeHasKey = false;
+  bool _testing = false;
+  int? _latencyMs;
+  String? _testError;
   bool _loadedActive = false;
   bool _fallbackEnabled = false;
 
@@ -33,12 +38,44 @@ class _ByokSettingsPageState extends ConsumerState<ByokSettingsPage> {
     final repo = ref.read(byokRepositoryProvider);
     final id = await repo.getActiveProfileId();
     final fallback = await repo.getFallbackRoutingEnabled();
+    final profile = await repo.getActiveProfile();
+    final hasKey = profile == null ? false : await repo.hasApiKey(profile.id);
     if (!mounted) return;
     setState(() {
       _activeId = id;
+      _activeProfile = profile;
+      _activeHasKey = hasKey;
       _fallbackEnabled = fallback;
       _loadedActive = true;
     });
+  }
+
+  Future<void> _testActive() async {
+    final profile = _activeProfile;
+    if (profile == null || _testing) return;
+    setState(() {
+      _testing = true;
+      _latencyMs = null;
+      _testError = null;
+    });
+    final stopwatch = Stopwatch()..start();
+    try {
+      final key = await ref.read(byokRepositoryProvider).readApiKey(
+        profile.id,
+      );
+      await ref
+          .read(byokApiClientProvider)
+          .validateKey(profile: profile, apiKey: key);
+      stopwatch.stop();
+      if (!mounted) return;
+      setState(() => _latencyMs = stopwatch.elapsedMilliseconds);
+    } catch (e) {
+      stopwatch.stop();
+      if (!mounted) return;
+      setState(() => _testError = e is AppFailure ? e.code : 'network');
+    } finally {
+      if (mounted) setState(() => _testing = false);
+    }
   }
 
   Future<void> _editProfile([ByokProfile? existing]) async {
@@ -117,7 +154,7 @@ class _ByokSettingsPageState extends ConsumerState<ByokSettingsPage> {
         label: Text(l10n.addProfile),
       ),
       body: Padding(
-        padding: const EdgeInsets.only(top: 62),
+        padding: const EdgeInsets.only(top: 4),
         child: Column(
           children: [
           Padding(
@@ -139,6 +176,95 @@ class _ByokSettingsPageState extends ConsumerState<ByokSettingsPage> {
                   ),
                 ),
               ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 8),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 10, 10),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceContainerHighest.withValues(
+                  alpha: 0.55,
+                ),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.09),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    _activeProfile == null
+                        ? Icons.key_off_outlined
+                        : Icons.verified_user_outlined,
+                    size: 20,
+                    color: _activeProfile == null
+                        ? theme.colorScheme.onSurfaceVariant
+                        : theme.colorScheme.primary,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _activeProfile == null
+                              ? l10n.noProfiles
+                              : '${_activeProfile!.displayName} · ${_activeProfile!.providerId}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall,
+                        ),
+                        const SizedBox(height: 3),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          children: [
+                            _StatusChip(
+                              label: _activeHasKey
+                                  ? l10n.apiKeyHealthy
+                                  : l10n.noApiKeySet,
+                              ok: _activeHasKey,
+                            ),
+                            if (_activeProfile?.defaultTextModel != null)
+                              _StatusChip(
+                                label:
+                                    '${l10n.modelLabel}: ${_activeProfile!.defaultTextModel}',
+                                ok: true,
+                                neutral: true,
+                              ),
+                            if (_latencyMs != null)
+                              _StatusChip(
+                                label: '${l10n.latencyLabel}: $_latencyMs ms',
+                                ok: true,
+                              ),
+                            if (_testError != null)
+                              _StatusChip(
+                                label: localizedError(l10n, _testError!),
+                                ok: false,
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  TextButton.icon(
+                    onPressed: _activeProfile == null || _testing
+                        ? null
+                        : _testActive,
+                    icon: _testing
+                        ? const SizedBox(
+                            width: 13,
+                            height: 13,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.speed_outlined, size: 16),
+                    label: Text(l10n.testConnection),
+                  ),
+                ],
+              ),
             ),
           ),
           SwitchListTile(
@@ -192,6 +318,47 @@ class _ByokSettingsPageState extends ConsumerState<ByokSettingsPage> {
           ),
         ],
         ),
+      ),
+    );
+  }
+}
+
+class _StatusChip extends StatelessWidget {
+  const _StatusChip({
+    required this.label,
+    required this.ok,
+    this.neutral = false,
+  });
+
+  final String label;
+  final bool ok;
+  final bool neutral;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final color = neutral
+        ? scheme.onSurface.withValues(alpha: 0.06)
+        : ok
+        ? scheme.primaryContainer.withValues(alpha: 0.75)
+        : scheme.errorContainer;
+    final textColor = neutral
+        ? scheme.onSurfaceVariant
+        : ok
+        ? scheme.onPrimaryContainer
+        : scheme.onErrorContainer;
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 210),
+      padding: const EdgeInsetsDirectional.fromSTEB(7, 2, 7, 2),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(color: textColor),
       ),
     );
   }

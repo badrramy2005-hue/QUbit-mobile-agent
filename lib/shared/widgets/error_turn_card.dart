@@ -10,6 +10,7 @@ class ErrorTurnCard extends StatelessWidget {
     this.onRetry,
     this.onContinue,
     this.onSwitchModel,
+    this.onCheckKey,
   });
 
   final String turnId;
@@ -17,6 +18,7 @@ class ErrorTurnCard extends StatelessWidget {
   final VoidCallback? onRetry;
   final VoidCallback? onContinue;
   final VoidCallback? onSwitchModel;
+  final VoidCallback? onCheckKey;
 
   @override
   Widget build(BuildContext context) {
@@ -63,6 +65,12 @@ class ErrorTurnCard extends StatelessWidget {
                   OutlinedButton(
                     onPressed: onSwitchModel,
                     child: Text(l10n.errorTurnSwitchModel),
+                  ),
+                if (onCheckKey != null)
+                  TextButton.icon(
+                    onPressed: onCheckKey,
+                    icon: const Icon(Icons.key_outlined, size: 16),
+                    label: Text(l10n.checkKeyAction),
                   ),
               ],
             ),

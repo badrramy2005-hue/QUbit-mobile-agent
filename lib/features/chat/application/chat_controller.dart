@@ -14,6 +14,7 @@ import '../../../core/mcp/mcp_models.dart';
 import '../../../core/mcp/mcp_service.dart';
 import '../../../core/utils/ids.dart';
 import '../../../core/utils/json_extract.dart';
+import '../../../core/utils/tool_call_parser.dart';
 import '../../assistant/domain/assistant_prompts.dart';
 import '../../assistant/domain/intent_router.dart';
 import '../../byok/domain/byok_profile.dart';
@@ -86,6 +87,12 @@ final streamingTextProvider =
 
 typedef ToolConfirmationHandler =
     Future<bool> Function(McpTool tool, Map<String, dynamic> arguments);
+
+typedef _TraceToolRunner =
+    Future<ToolTraceEntry> Function(
+      String name,
+      Future<void> Function(ToolTraceEntry Function(ToolTraceEntry) update) body,
+    );
 
 class ChatController extends AsyncNotifier<ChatState> {
   CancelToken? _cancelToken;
@@ -170,6 +177,18 @@ class ChatController extends AsyncNotifier<ChatState> {
     state = AsyncData(
       ChatState(scope: 'general', sessionId: id, groundingMode: 'free'),
     );
+  }
+
+  /// Creates a branched copy of the current conversation up to [messageId]
+  /// and opens it in the general chat area.
+  Future<void> forkFromMessage(String messageId) async {
+    final current = state.asData?.value;
+    final sessionId = current?.sessionId;
+    if (current == null || sessionId == null || current.isStreaming) return;
+    final branchId = await ref
+        .read(chatRepositoryProvider)
+        .forkGeneralSession(sessionId: sessionId, upToMessageId: messageId);
+    await openGeneral(sessionId: branchId);
   }
 
   Future<void> setGroundingMode(String mode) async {
@@ -413,6 +432,7 @@ class ChatController extends AsyncNotifier<ChatState> {
         name: name,
         status: ToolTraceStatus.running,
       );
+      final stopwatch = Stopwatch()..start();
       trace.add(entry);
       syncStateMessage();
       await persistTrace();
@@ -425,29 +445,44 @@ class ChatController extends AsyncNotifier<ChatState> {
         return next;
       }
 
+      ToolTraceEntry stamp(ToolTraceEntry next) {
+        return ToolTraceEntry(
+          id: entry.id,
+          name: next.name,
+          status: next.status,
+          summary: next.summary,
+          detail: next.detail,
+          actionKind: next.actionKind,
+          actionUri: next.actionUri,
+          durationMs:
+              next.status == ToolTraceStatus.completed ||
+                  next.status == ToolTraceStatus.failed
+              ? stopwatch.elapsedMilliseconds
+              : next.durationMs,
+          argumentsJson: next.argumentsJson,
+        );
+      }
+
       try {
         await body((next) {
-          final merged = ToolTraceEntry(
-            id: entry.id,
-            name: next.name,
-            status: next.status,
-            summary: next.summary,
-            detail: next.detail,
-            actionKind: next.actionKind,
-            actionUri: next.actionUri,
-          );
+          final merged = stamp(next);
           patch(merged);
           return merged;
         });
+        if (currentEntry.status == ToolTraceStatus.running) {
+          patch(stamp(currentEntry.copyWith(status: ToolTraceStatus.completed)));
+        }
         await persistTrace();
         return currentEntry;
       } catch (e) {
         final code = e is AppFailure ? e.code : 'unknown';
         patch(
-          currentEntry.copyWith(
-            status: ToolTraceStatus.failed,
-            detail: currentEntry.detail ?? code,
-            summary: currentEntry.summary ?? code,
+          stamp(
+            currentEntry.copyWith(
+              status: ToolTraceStatus.failed,
+              detail: currentEntry.detail ?? code,
+              summary: currentEntry.summary ?? code,
+            ),
           ),
         );
         await persistTrace();
@@ -479,7 +514,13 @@ class ChatController extends AsyncNotifier<ChatState> {
       final primary = candidates.first;
 
       // Built-in tools (web search, URL/media extraction, file generation).
-      if (!decision.isCasual && !scopeNotebook || (!decision.isCasual && scopeNotebook && groundingMode != 'sources_only')) {
+      // Greetings/meta turns never trigger tools in any grounding mode; in a
+      // notebook, `sources_only` keeps external tools off while `hybrid` and
+      // `free` may use them consistently.
+      final allowBuiltInTools =
+          !decision.isCasual &&
+          (!scopeNotebook || groundingMode != 'sources_only');
+      if (allowBuiltInTools) {
         if (decision.has(BuiltInTool.extractLink)) {
           final extractor = ref.read(linkMediaExtractorProvider);
           for (final url in decision.urls) {
@@ -681,7 +722,9 @@ class ChatController extends AsyncNotifier<ChatState> {
           final cancelToken = CancelToken();
           _cancelToken = cancelToken;
           fullText = baseText;
-          ref.read(streamingTextProvider.notifier).set(fullText);
+          ref.read(streamingTextProvider.notifier).set(
+            displayTextForStreaming(fullText),
+          );
           await for (final token in ref
               .read(byokApiClientProvider)
               .streamChat(
@@ -692,20 +735,72 @@ class ChatController extends AsyncNotifier<ChatState> {
                 cancelToken: cancelToken,
               )) {
             fullText += token;
-            ref.read(streamingTextProvider.notifier).set(fullText);
+            // Tool-call JSON is never rendered as prose while streaming.
+            ref
+                .read(streamingTextProvider.notifier)
+                .set(displayTextForStreaming(fullText));
           }
-          if (fullText.trim().isEmpty) throw const EmptyResponseFailure();
+          var answerText = stripToolCalls(fullText);
+          final modelToolCalls = extractToolCalls(fullText);
+          if (modelToolCalls.isNotEmpty) {
+            final stopwatch = Stopwatch()..start();
+            final beforeParts = toolParts.length;
+            await _executeModelToolCalls(
+              calls: modelToolCalls,
+              profile: profile,
+              question: question,
+              toolParts: toolParts,
+              runTool: runTool,
+            );
+            final toolChanged = toolParts.length > beforeParts;
+            if (toolChanged || answerText.trim().isEmpty) {
+              try {
+                final followUp = await _completeWithProfile(
+                  profile,
+                  system:
+                      '$assistantSystemPrompt\n'
+                      'Tool calls already executed. Use their real output below '
+                      'to answer. Never print raw tool-call JSON.',
+                  user: buildAssistantUserPrompt(
+                    question: question,
+                    toolContext: toolParts.isEmpty
+                        ? null
+                        : toolParts.join('\n\n'),
+                    extractedContext: extractedParts.isEmpty
+                        ? null
+                        : extractedParts.join('\n\n---\n\n'),
+                  ),
+                );
+                final cleaned = stripToolCalls(followUp).trim();
+                if (cleaned.isNotEmpty) answerText = cleaned;
+              } catch (_) {
+                // Keep any prose the model already produced.
+              }
+            }
+            if (answerText.trim().isEmpty && trace.isNotEmpty) {
+              final summaries = trace
+                  .map((e) => e.summary ?? e.name)
+                  .where((s) => s.trim().isNotEmpty)
+                  .join(' · ');
+              if (summaries.isNotEmpty) answerText = summaries;
+            }
+            if (stopwatch.elapsedMilliseconds > 0) {
+              // Trace durations are recorded per tool invocation already.
+            }
+          }
+          answerText = stripToolCalls(answerText).trim();
+          if (answerText.isEmpty) throw const EmptyResponseFailure();
           await repo.deleteCitations(assistantId);
           if (useCitations && groundedPrompt != null) {
             final parsed = parseGroundedAnswer(
-              response: fullText,
+              response: answerText,
               sources: groundedPrompt.sources,
             );
             await repo.insertCitations(assistantId, parsed.citations);
           }
           await repo.updateMessage(
             assistantId,
-            content: fullText,
+            content: answerText,
             status: 'complete',
             modelId: profile.defaultTextModel,
             toolTraceJson: encodeToolTrace(trace),
@@ -791,6 +886,392 @@ class ChatController extends AsyncNotifier<ChatState> {
       );
     }
     return buffer.toString().trim();
+  }
+
+  /// Executes tool calls emitted by the model as JSON (never as prose),
+  /// mapping built-in names and MCP tool names onto real handlers.
+  Future<void> _executeModelToolCalls({
+    required List<ParsedToolCall> calls,
+    required ByokProfile profile,
+    required String question,
+    required List<String> toolParts,
+    required _TraceToolRunner runTool,
+  }) async {
+    for (final call in calls) {
+      final key = call.name.toLowerCase().replaceAll(
+        RegExp(r'[^a-z0-9]'),
+        '',
+      );
+      String argsJson;
+      try {
+        argsJson = const JsonEncoder.withIndent(
+          '  ',
+        ).convert(call.arguments);
+      } catch (_) {
+        argsJson = '{}';
+      }
+      try {
+        if (_isFileToolName(key)) {
+          await _runModelFileTool(
+            call: call,
+            key: key,
+            profile: profile,
+            question: question,
+            toolParts: toolParts,
+            runTool: runTool,
+            argsJson: argsJson,
+          );
+        } else if (_isWebSearchToolName(key)) {
+          await _runModelWebSearchTool(
+            call: call,
+            question: question,
+            toolParts: toolParts,
+            runTool: runTool,
+            argsJson: argsJson,
+          );
+        } else if (_isExtractToolName(key)) {
+          await _runModelExtractTool(
+            call: call,
+            question: question,
+            toolParts: toolParts,
+            runTool: runTool,
+            argsJson: argsJson,
+          );
+        } else {
+          await _runModelMcpTool(
+            call: call,
+            toolParts: toolParts,
+            runTool: runTool,
+            argsJson: argsJson,
+          );
+        }
+      } catch (_) {
+        // Individual handler failures are captured by runTool trace entries.
+      }
+    }
+  }
+
+  bool _isFileToolName(String key) {
+    if (key.contains('websearch') || key.contains('extract')) return false;
+    return key.contains('generatepdf') ||
+        key.contains('exportpdf') ||
+        key.contains('createpdf') ||
+        key.contains('generatefile') ||
+        key.contains('createfile') ||
+        key.contains('writefile') ||
+        key.contains('savefile') ||
+        key.contains('exportfile') ||
+        key.contains('generatedocument') ||
+        key.contains('createdocument') ||
+        key.contains('fileexporter');
+  }
+
+  bool _isWebSearchToolName(String key) {
+    return key.contains('websearch') ||
+        key == 'search' ||
+        key == 'googlesearch' ||
+        key == 'internetsearch' ||
+        key == 'searchweb' ||
+        key == 'websearch';
+  }
+
+  bool _isExtractToolName(String key) {
+    return key.contains('extractlink') ||
+        key.contains('extracturl') ||
+        key.contains('linkextractor') ||
+        key.contains('readurl') ||
+        key.contains('fetchurl') ||
+        key.contains('openurl') ||
+        key.contains('fetchturl');
+  }
+
+  String? _toolArgString(ParsedToolCall call, List<String> keys) {
+    for (final key in keys) {
+      final value = call.arguments[key];
+      if (value is String && value.trim().isNotEmpty) return value.trim();
+    }
+    return null;
+  }
+
+  Future<void> _runModelFileTool({
+    required ParsedToolCall call,
+    required String key,
+    required ByokProfile profile,
+    required String question,
+    required List<String> toolParts,
+    required _TraceToolRunner runTool,
+    required String argsJson,
+  }) async {
+    final explicitFormat = (_toolArgString(call, ['format', 'extension', 'type']) ?? '')
+        .toLowerCase()
+        .replaceAll('.', '');
+    final fileNameArg = _toolArgString(call, [
+      'filename',
+      'file_name',
+      'fileName',
+    ]);
+    var format = explicitFormat;
+    if (format == 'markdown') format = 'md';
+    if (format == 'htm') format = 'html';
+    if (format.isEmpty && fileNameArg != null) {
+      final ext = RegExp(r'\.([a-zA-Z0-9]+)$').firstMatch(fileNameArg)
+          ?.group(1)
+          ?.toLowerCase();
+      if (ext != null) format = ext == 'markdown' ? 'md' : ext;
+    }
+    if (format.isEmpty) format = key.contains('pdf') ? 'pdf' : 'md';
+    const supported = {'md', 'txt', 'html', 'json', 'csv', 'pdf'};
+    if (!supported.contains(format)) format = 'md';
+
+    final contentArg = _toolArgString(call, [
+      'content',
+      'markdown',
+      'text',
+      'body',
+      'data',
+      'code',
+    ]);
+    String content;
+    if (contentArg != null && contentArg.trim().isNotEmpty) {
+      content = _stripCodeFence(contentArg);
+    } else {
+      content = await _completeWithProfile(
+        profile,
+        system: buildFileGenerationSystemPrompt(format),
+        user: question,
+      );
+      content = _stripCodeFence(content);
+    }
+    if (content.trim().isEmpty) throw const EmptyResponseFailure();
+
+    final titleArg = _toolArgString(call, [
+      'title',
+      'name',
+      'filename',
+      'file_name',
+      'fileName',
+    ]);
+    final title = titleArg == null
+        ? _fileTitleFromQuestion(question)
+        : titleArg
+              .replaceFirst(RegExp(r'\.[A-Za-z0-9]{1,6}$'), '')
+              .replaceAll(RegExp(r'^[\\/]+'), '')
+              .trim();
+    final safeTitle = title.isEmpty
+        ? _fileTitleFromQuestion(question)
+        : title;
+    final fileName = buildArtifactFileName(
+      title: safeTitle,
+      extension: format,
+    );
+    final bytes = await _renderGeneratedFile(
+      format: format,
+      title: safeTitle,
+      content: content,
+    );
+    final exportManager = ref.read(externalExportManagerProvider);
+    final result = await exportManager.writeFile(
+      relativeFolder: 'QubitAgent/AgentChat',
+      fileName: fileName,
+      bytes: bytes,
+      format: format,
+    );
+    toolParts.add(
+      'Generated and verified file "$fileName" (${bytes.length} bytes) at '
+      '${result.relativePath}:\n'
+      '${content.length > 8000 ? '${content.substring(0, 8000)}…' : content}',
+    );
+    await runTool(call.name, (update) async {
+      update(
+        ToolTraceEntry(
+          id: '',
+          name: call.name,
+          status: ToolTraceStatus.completed,
+          summary: fileName,
+          detail: result.relativePath,
+          actionKind: 'openFile',
+          actionUri: result.record.externalUri,
+          argumentsJson: argsJson,
+        ),
+      );
+    });
+  }
+
+  Future<void> _runModelWebSearchTool({
+    required ParsedToolCall call,
+    required String question,
+    required List<String> toolParts,
+    required _TraceToolRunner runTool,
+    required String argsJson,
+  }) async {
+    final query =
+        _toolArgString(call, ['query', 'q', 'term', 'search', 'text']) ??
+        question;
+    await runTool(call.name, (update) async {
+      final searchService = ref.read(webSearchServiceProvider);
+      final results = await searchService.search(query);
+      if (results.isEmpty) {
+        update(
+          ToolTraceEntry(
+            id: '',
+            name: call.name,
+            status: ToolTraceStatus.completed,
+            summary: query,
+            detail: 'No results returned.',
+            argumentsJson: argsJson,
+          ),
+        );
+        return;
+      }
+      final buffer = StringBuffer();
+      for (var i = 0; i < results.length; i++) {
+        final r = results[i];
+        buffer.writeln('[${i + 1}] ${r.title}');
+        if (r.url.isNotEmpty) buffer.writeln(r.url);
+        buffer.writeln(r.snippet);
+        buffer.writeln();
+      }
+      final context = buffer.toString().trim();
+      toolParts.add('Web search results for "$query":\n$context');
+      update(
+        ToolTraceEntry(
+          id: '',
+          name: call.name,
+          status: ToolTraceStatus.completed,
+          summary: '${results.length} results · $query',
+          detail: context,
+          argumentsJson: argsJson,
+        ),
+      );
+    });
+  }
+
+  Future<void> _runModelExtractTool({
+    required ParsedToolCall call,
+    required String question,
+    required List<String> toolParts,
+    required _TraceToolRunner runTool,
+    required String argsJson,
+  }) async {
+    final url = _toolArgString(call, ['url', 'link', 'uri']) ??
+        extractUrls(question).firstOrNull ??
+        question;
+    await runTool(call.name, (update) async {
+      final extractor = ref.read(linkMediaExtractorProvider);
+      final content = await extractor.extractUrl(url);
+      final text = content.text.length > 8000
+          ? '${content.text.substring(0, 8000)}…'
+          : content.text;
+      toolParts.add('${content.title} ($url):\n$text');
+      update(
+        ToolTraceEntry(
+          id: '',
+          name: call.name,
+          status: ToolTraceStatus.completed,
+          summary: content.title,
+          detail: '${content.originType} · ${content.remoteUrl ?? url}\n$text',
+          argumentsJson: argsJson,
+        ),
+      );
+    });
+  }
+
+  Future<void> _runModelMcpTool({
+    required ParsedToolCall call,
+    required List<String> toolParts,
+    required _TraceToolRunner runTool,
+    required String argsJson,
+  }) async {
+    final mcpService = ref.read(mcpServiceProvider);
+    List<EnabledMcpTool> enabled;
+    try {
+      enabled = await mcpService.loadEnabledTools();
+    } on AppFailure {
+      enabled = const [];
+    } catch (_) {
+      enabled = const [];
+    }
+    final name = call.name.trim();
+    final selected = enabled.where((e) {
+      return '${e.server.id}::${e.tool.name}' == name ||
+          e.tool.name == name ||
+          e.tool.name.toLowerCase() == name.toLowerCase();
+    }).firstOrNull;
+
+    if (selected == null) {
+      await runTool(name, (update) async {
+        update(
+          ToolTraceEntry(
+            id: '',
+            name: name,
+            status: ToolTraceStatus.failed,
+            summary: 'Tool unavailable',
+            detail: 'No enabled MCP server exposes "$name".',
+            argumentsJson: argsJson,
+          ),
+        );
+        toolParts.add(
+          'Tool "$name" is not available in this session; tell the user '
+          'honestly instead of inventing a result.',
+        );
+      });
+      return;
+    }
+
+    final args = Map<String, dynamic>.from(call.arguments);
+    if (selected.tool.requiresConfirmation) {
+      var approved = false;
+      final handler = _confirmationHandler;
+      if (handler != null) {
+        try {
+          approved = await handler(selected.tool, args);
+        } catch (_) {
+          approved = false;
+        }
+      }
+      if (!approved) {
+        await runTool(selected.tool.name, (update) async {
+          update(
+            ToolTraceEntry(
+              id: '',
+              name: selected.tool.name,
+              status: ToolTraceStatus.failed,
+              summary: 'Declined',
+              detail: 'User did not approve this tool action.',
+              argumentsJson: argsJson,
+            ),
+          );
+          toolParts.add(
+            'The user declined running "${selected.tool.name}". Do not claim '
+            'it ran.',
+          );
+        });
+        return;
+      }
+    }
+
+    await runTool(selected.tool.name, (update) async {
+      final result = await mcpService.callTool(
+        serverId: selected.server.id,
+        toolName: selected.tool.name,
+        arguments: args,
+      );
+      final text = result.text.trim();
+      toolParts.add(
+        'MCP tool ${selected.server.name} / ${selected.tool.name} returned:\n'
+        '${text.length > 8000 ? '${text.substring(0, 8000)}…' : text}',
+      );
+      update(
+        ToolTraceEntry(
+          id: '',
+          name: selected.tool.name,
+          status: ToolTraceStatus.completed,
+          summary: selected.server.name,
+          detail: text.isEmpty ? 'Completed.' : text,
+          argumentsJson: argsJson,
+        ),
+      );
+    });
   }
 
   Future<void> _runMcpIfPlanned({

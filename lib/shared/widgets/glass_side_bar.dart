@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -6,21 +8,74 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/di/providers.dart';
 import '../../features/chat/application/chat_controller.dart';
-import '../../features/chat/domain/chat_entities.dart';
 import '../../l10n/generated/app_localizations.dart';
+import '../../features/chat/domain/chat_entities.dart';
 import 'floating_glass_button.dart';
 
-class GlassSideBar extends ConsumerWidget {
+const String _pinnedChatsKey = 'pinned_chat_ids';
+
+class GlassSideBar extends ConsumerStatefulWidget {
   const GlassSideBar({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<GlassSideBar> createState() => _GlassSideBarState();
+}
+
+class _GlassSideBarState extends ConsumerState<GlassSideBar> {
+  final TextEditingController _search = TextEditingController();
+  final Set<String> _pinned = {};
+  String _query = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPinned();
+  }
+
+  Future<void> _loadPinned() async {
+    try {
+      final raw = await ref
+          .read(preferencesRepositoryProvider)
+          .get(_pinnedChatsKey);
+      if (raw == null || raw.trim().isEmpty) return;
+      final decoded = jsonDecode(raw);
+      if (decoded is List && mounted) {
+        setState(() {
+          _pinned
+            ..clear()
+            ..addAll(decoded.map((e) => e.toString()));
+        });
+      }
+    } catch (_) {
+      // Ignore corrupt preference data; pins are a convenience only.
+    }
+  }
+
+  Future<void> _togglePin(String sessionId) async {
+    setState(() {
+      if (!_pinned.remove(sessionId)) _pinned.add(sessionId);
+    });
+    await ref
+        .read(preferencesRepositoryProvider)
+        .set(_pinnedChatsKey, jsonEncode(_pinned.toList()));
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final isDark = scheme.brightness == Brightness.dark;
     final sessionsAsync = ref.watch(recentConversationsProvider);
     final path = GoRouterState.of(context).uri.path;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final drawerWidth = math.min(332.0, screenWidth * 0.88);
 
     void closeAndGo(String location) {
       Navigator.of(context).pop();
@@ -30,7 +85,7 @@ class GlassSideBar extends ConsumerWidget {
     return Drawer(
       backgroundColor: Colors.transparent,
       elevation: 0,
-      width: 320,
+      width: drawerWidth,
       child: SafeArea(
         child: Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(8, 8, 8, 8),
@@ -57,6 +112,8 @@ class GlassSideBar extends ConsumerWidget {
                           Expanded(
                             child: Text(
                               l10n.appTitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.titleMedium?.copyWith(
                                 fontWeight: FontWeight.w600,
                               ),
@@ -105,9 +162,43 @@ class GlassSideBar extends ConsumerWidget {
                             padding: const EdgeInsetsDirectional.fromSTEB(6, 4, 6, 6),
                             child: Text(
                               l10n.recentConversations,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.labelMedium?.copyWith(
                                 color: scheme.onSurfaceVariant,
                               ),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsetsDirectional.fromSTEB(2, 0, 2, 8),
+                            child: TextField(
+                              controller: _search,
+                              decoration: InputDecoration(
+                                prefixIcon: const Icon(Icons.search, size: 18),
+                                suffixIcon: _query.isEmpty
+                                    ? null
+                                    : IconButton(
+                                        tooltip: l10n.clearSearch,
+                                        icon: const Icon(Icons.clear, size: 16),
+                                        onPressed: () {
+                                          _search.clear();
+                                          setState(() => _query = '');
+                                        },
+                                      ),
+                                hintText: l10n.searchChats,
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                isDense: true,
+                                contentPadding: const EdgeInsetsDirectional.fromSTEB(
+                                  8,
+                                  8,
+                                  8,
+                                  8,
+                                ),
+                              ),
+                              onChanged: (value) =>
+                                  setState(() => _query = value.trim().toLowerCase()),
                             ),
                           ),
                           sessionsAsync.when(
@@ -120,7 +211,16 @@ class GlassSideBar extends ConsumerWidget {
                               child: Text(l10n.errorUnknown),
                             ),
                             data: (sessions) {
-                              if (sessions.isEmpty) {
+                              final filtered = _query.isEmpty
+                                  ? sessions
+                                  : sessions
+                                        .where(
+                                          (s) => s.title
+                                              .toLowerCase()
+                                              .contains(_query),
+                                        )
+                                        .toList();
+                              if (filtered.isEmpty) {
                                 return Padding(
                                   padding: const EdgeInsetsDirectional.fromSTEB(
                                     6,
@@ -129,23 +229,41 @@ class GlassSideBar extends ConsumerWidget {
                                     12,
                                   ),
                                   child: Text(
-                                    l10n.noRecentChats,
+                                    sessions.isEmpty
+                                        ? l10n.noRecentChats
+                                        : l10n.noMatches,
                                     style: theme.textTheme.bodySmall?.copyWith(
                                       color: scheme.onSurfaceVariant,
                                     ),
                                   ),
                                 );
                               }
+                              final sorted = [...filtered]..sort((a, b) {
+                                final pa = _pinned.contains(a.id);
+                                final pb = _pinned.contains(b.id);
+                                if (pa != pb) return pa ? -1 : 1;
+                                return b.updatedAt.compareTo(a.updatedAt);
+                              });
                               return Column(
                                 children: [
-                                  for (final session in sessions)
-                                    _RecentChatTile(
+                                  for (final session in sorted)
+                                    _RecentChatDismissible(
+                                      key: ValueKey('chat_${session.id}'),
                                       session: session,
+                                      pinned: _pinned.contains(session.id),
                                       onOpen: () async {
                                         await ref
                                             .read(chatControllerProvider.notifier)
                                             .openGeneral(sessionId: session.id);
                                         if (context.mounted) closeAndGo('/');
+                                      },
+                                      onTogglePin: () => _togglePin(session.id),
+                                      onRestored: () {
+                                        if (context.mounted) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(content: Text(l10n.undone)),
+                                          );
+                                        }
                                       },
                                     ),
                                 ],
@@ -243,11 +361,92 @@ class _ModeTile extends StatelessWidget {
   }
 }
 
-class _RecentChatTile extends ConsumerWidget {
-  const _RecentChatTile({required this.session, required this.onOpen});
+class _RecentChatDismissible extends ConsumerWidget {
+  const _RecentChatDismissible({
+    super.key,
+    required this.session,
+    required this.pinned,
+    required this.onOpen,
+    required this.onTogglePin,
+    required this.onRestored,
+  });
 
   final ChatSessionEntity session;
+  final bool pinned;
   final VoidCallback onOpen;
+  final VoidCallback onTogglePin;
+  final VoidCallback onRestored;
+
+  Future<void> _swipeDelete(BuildContext context, WidgetRef ref) async {
+    final l10n = AppLocalizations.of(context);
+    final repo = ref.read(chatRepositoryProvider);
+    final backup = await repo.backupSession(session.id);
+    if (backup == null) return;
+    await repo.deleteSession(session.id);
+    final state = ref.read(chatControllerProvider).asData?.value;
+    if (state?.sessionId == session.id) {
+      await ref.read(chatControllerProvider.notifier).newGeneralSession();
+    }
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(l10n.deletedToast),
+        action: SnackBarAction(
+          label: l10n.undone,
+          onPressed: () async {
+            await repo.restoreSession(backup);
+            onRestored();
+          },
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    return Dismissible(
+      key: ValueKey('chat_dismiss_${session.id}'),
+      direction: DismissDirection.endToStart,
+      background: Container(
+        margin: const EdgeInsetsDirectional.only(bottom: 2),
+        padding: const EdgeInsetsDirectional.symmetric(horizontal: 16),
+        decoration: BoxDecoration(
+          color: scheme.errorContainer,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        alignment: AlignmentDirectional.centerEnd,
+        child: Icon(Icons.delete_outline, color: scheme.onErrorContainer),
+      ),
+      confirmDismiss: (_) async {
+        await _swipeDelete(context, ref);
+        return false;
+      },
+      child: _RecentChatTile(
+        session: session,
+        pinned: pinned,
+        onOpen: onOpen,
+        onTogglePin: onTogglePin,
+        onDelete: () => _swipeDelete(context, ref),
+      ),
+    );
+  }
+}
+
+class _RecentChatTile extends ConsumerWidget {
+  const _RecentChatTile({
+    required this.session,
+    required this.pinned,
+    required this.onOpen,
+    required this.onTogglePin,
+    required this.onDelete,
+  });
+
+  final ChatSessionEntity session;
+  final bool pinned;
+  final VoidCallback onOpen;
+  final VoidCallback onTogglePin;
+  final VoidCallback onDelete;
 
   Future<void> _rename(BuildContext context, WidgetRef ref) async {
     final l10n = AppLocalizations.of(context);
@@ -278,7 +477,7 @@ class _RecentChatTile extends ConsumerWidget {
     await ref.read(chatRepositoryProvider).renameSession(session.id, result);
   }
 
-  Future<void> _delete(BuildContext context, WidgetRef ref) async {
+  Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
     final l10n = AppLocalizations.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
@@ -297,12 +496,7 @@ class _RecentChatTile extends ConsumerWidget {
         ],
       ),
     );
-    if (confirmed != true) return;
-    await ref.read(chatRepositoryProvider).deleteSession(session.id);
-    final state = ref.read(chatControllerProvider).asData?.value;
-    if (state?.sessionId == session.id) {
-      await ref.read(chatControllerProvider.notifier).newGeneralSession();
-    }
+    if (confirmed == true) onDelete();
   }
 
   @override
@@ -315,15 +509,15 @@ class _RecentChatTile extends ConsumerWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onOpen,
-        onLongPress: () => _rename(context, ref),
+        onLongPress: onTogglePin,
         child: Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 4, 8),
+          padding: const EdgeInsetsDirectional.fromSTEB(10, 6, 2, 6),
           child: Row(
             children: [
               Icon(
-                Icons.chat_bubble_outline,
+                pinned ? Icons.push_pin : Icons.chat_bubble_outline,
                 size: 16,
-                color: scheme.onSurfaceVariant,
+                color: pinned ? scheme.primary : scheme.onSurfaceVariant,
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -339,10 +533,15 @@ class _RecentChatTile extends ConsumerWidget {
                 padding: EdgeInsets.zero,
                 iconSize: 18,
                 onSelected: (value) {
+                  if (value == 'pin') onTogglePin();
                   if (value == 'rename') _rename(context, ref);
-                  if (value == 'delete') _delete(context, ref);
+                  if (value == 'delete') _confirmDelete(context, ref);
                 },
                 itemBuilder: (context) => [
+                  PopupMenuItem(
+                    value: 'pin',
+                    child: Text(pinned ? l10n.unpinChat : l10n.pinChat),
+                  ),
                   PopupMenuItem(value: 'rename', child: Text(l10n.renameChat)),
                   PopupMenuItem(value: 'delete', child: Text(l10n.delete)),
                 ],

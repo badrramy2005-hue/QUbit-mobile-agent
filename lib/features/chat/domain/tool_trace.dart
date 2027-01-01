@@ -11,6 +11,8 @@ class ToolTraceEntry {
     this.detail,
     this.actionKind,
     this.actionUri,
+    this.durationMs,
+    this.argumentsJson,
   });
 
   final String id;
@@ -23,12 +25,20 @@ class ToolTraceEntry {
   final String? actionKind;
   final String? actionUri;
 
+  /// Elapsed time for this tool invocation.
+  final int? durationMs;
+
+  /// Raw tool-call payload, shown only when the JSON inspector is enabled.
+  final String? argumentsJson;
+
   ToolTraceEntry copyWith({
     ToolTraceStatus? status,
     String? summary,
     String? detail,
     String? actionKind,
     String? actionUri,
+    int? durationMs,
+    String? argumentsJson,
   }) {
     return ToolTraceEntry(
       id: id,
@@ -38,6 +48,8 @@ class ToolTraceEntry {
       detail: detail ?? this.detail,
       actionKind: actionKind ?? this.actionKind,
       actionUri: actionUri ?? this.actionUri,
+      durationMs: durationMs ?? this.durationMs,
+      argumentsJson: argumentsJson ?? this.argumentsJson,
     );
   }
 
@@ -49,6 +61,8 @@ class ToolTraceEntry {
     if (detail != null) 'detail': detail,
     if (actionKind != null) 'actionKind': actionKind,
     if (actionUri != null) 'actionUri': actionUri,
+    if (durationMs != null) 'durationMs': durationMs,
+    if (argumentsJson != null) 'argumentsJson': argumentsJson,
   };
 
   factory ToolTraceEntry.fromJson(Map<String, dynamic> json) {
@@ -68,6 +82,10 @@ class ToolTraceEntry {
           : null,
       actionUri: json['actionUri'] is String
           ? json['actionUri'] as String
+          : null,
+      durationMs: (json['durationMs'] as num?)?.toInt(),
+      argumentsJson: json['argumentsJson'] is String
+          ? json['argumentsJson'] as String
           : null,
     );
   }

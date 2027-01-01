@@ -76,6 +76,40 @@ abstract final class AppTheme {
     return _build(scheme);
   }
 
+  /// Soft charcoal glass dark preset: elevated charcoal surfaces with slightly
+  /// softer contrast than pure obsidian black.
+  static ThemeData charcoalDark() {
+    const scheme = ColorScheme(
+      brightness: Brightness.dark,
+      primary: pureWhite,
+      onPrimary: Color(0xFF111214),
+      primaryContainer: Color(0xFF24262B),
+      onPrimaryContainer: pureWhite,
+      secondary: Color(0xFFD6D8DD),
+      onSecondary: Color(0xFF111214),
+      secondaryContainer: Color(0xFF1E2024),
+      onSecondaryContainer: pureWhite,
+      tertiary: Color(0xFFD6D8DD),
+      onTertiary: Color(0xFF111214),
+      tertiaryContainer: Color(0xFF1A1C20),
+      onTertiaryContainer: pureWhite,
+      error: Color(0xFFFF8A80),
+      onError: Color(0xFF3B0906),
+      surface: Color(0xFF151619),
+      onSurface: Color(0xFFF4F5F7),
+      surfaceContainerHighest: Color(0xFF23252A),
+      onSurfaceVariant: Color(0xFFB8BCC5),
+      outline: Color(0xFF7C8290),
+      outlineVariant: Color(0xFF2C2F35),
+      shadow: Color(0x88000000),
+      scrim: Color(0x99000000),
+      inverseSurface: pureWhite,
+      onInverseSurface: ink,
+      inversePrimary: inkSoft,
+    );
+    return _build(scheme);
+  }
+
   static ThemeData _build(ColorScheme scheme) {
     final base = ThemeData(
       useMaterial3: true,

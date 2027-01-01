@@ -23,6 +23,87 @@ class VisualViewer extends ConsumerStatefulWidget {
 class _VisualViewerState extends ConsumerState<VisualViewer> {
   VisualPayload? _payload;
   DiagramGraph? _graph;
+  final TransformationController _transform = TransformationController();
+
+  @override
+  void dispose() {
+    _transform.dispose();
+    super.dispose();
+  }
+
+  void _zoomTo(double target) {
+    final clamped = target.clamp(0.6, 4.0);
+    _transform.value = Matrix4.identity()
+      ..scaleByDouble(clamped, clamped, clamped, 1);
+  }
+
+  Future<void> _showZoomSheet() async {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: theme.colorScheme.surface.withValues(alpha: 0.96),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 18),
+          child: ValueListenableBuilder<Matrix4>(
+            valueListenable: _transform,
+            builder: (context, matrix, _) {
+              final scale = matrix.getMaxScaleOnAxis();
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${(scale * 100).round()}%',
+                    style: theme.textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      IconButton.outlined(
+                        tooltip: l10n.zoomOut,
+                        onPressed: scale <= 0.61
+                            ? null
+                            : () => _zoomTo(scale / 1.25),
+                        icon: const Icon(Icons.zoom_out),
+                      ),
+                      Expanded(
+                        child: Slider(
+                          value: scale.clamp(0.6, 4.0),
+                          min: 0.6,
+                          max: 4.0,
+                          divisions: 17,
+                          label: '${(scale * 100).round()}%',
+                          onChanged: _zoomTo,
+                        ),
+                      ),
+                      IconButton.outlined(
+                        tooltip: l10n.zoomIn,
+                        onPressed: scale >= 3.99
+                            ? null
+                            : () => _zoomTo(scale * 1.25),
+                        icon: const Icon(Icons.zoom_in),
+                      ),
+                    ],
+                  ),
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: TextButton.icon(
+                      onPressed: () => _zoomTo(1),
+                      icon: const Icon(Icons.restart_alt, size: 16),
+                      label: Text(l10n.resetZoom),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   void initState() {
@@ -140,7 +221,8 @@ class _VisualViewerState extends ConsumerState<VisualViewer> {
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: InteractiveViewer(
-                    minScale: 0.8,
+                    transformationController: _transform,
+                    minScale: 0.6,
                     maxScale: 4,
                     child: Center(child: preview),
                   ),
@@ -150,6 +232,11 @@ class _VisualViewerState extends ConsumerState<VisualViewer> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
+                  IconButton(
+                    icon: const Icon(Icons.zoom_in_map_outlined),
+                    tooltip: l10n.zoomIn,
+                    onPressed: _showZoomSheet,
+                  ),
                   IconButton(
                     icon: const Icon(Icons.ios_share),
                     tooltip: l10n.visualExport,

@@ -77,7 +77,7 @@ void main() {
 
     final context = tester.element(find.byType(Scaffold).first);
     final l10n = AppLocalizations.of(context);
-    await tester.tap(find.text(l10n.newNotebook));
+    await tester.tap(find.widgetWithText(FilledButton, l10n.newNotebook));
     await tester.pumpAndSettle();
 
     final fields = find.byType(TextField);

@@ -345,6 +345,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get errorTurnSwitchModel => 'تبديل النموذج';
 
   @override
+  String get checkKeyAction => 'تحقق من مفتاح API';
+
+  @override
   String get errorNoByokProfile =>
       'أضف ملف ذكاء اصطناعي وفعّله من الإعدادات أولًا.';
 
@@ -886,4 +889,367 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get skip => 'تخطي';
+
+  @override
+  String get settingsContrast => 'نمط التباين';
+
+  @override
+  String get contrastObsidian => 'أسود أوبسيديان نقي';
+
+  @override
+  String get contrastCharcoal => 'زجاج فحمي ناعم';
+
+  @override
+  String get contrastWhite => 'أبيض نقي فاتح';
+
+  @override
+  String get showToolJson => 'إظهار JSON الخاص بالأدوات';
+
+  @override
+  String get showToolJsonHint =>
+      'مخفي افتراضياً. اعرض بيانات استدعاء الأدوات الخام داخل بطاقات الأدوات للتشخيص.';
+
+  @override
+  String get exportDiagnosticsTitle => 'تشخيص التصدير';
+
+  @override
+  String get lastVerificationLabel => 'آخر تحقق من كتابة الملف';
+
+  @override
+  String get verifiedStatus => 'تم التحقق على القرص';
+
+  @override
+  String get failedStatus => 'فشل التحقق';
+
+  @override
+  String get repairScan => 'إصلاح فهرس الملفات المفقودة';
+
+  @override
+  String repairScanResult(int checked, int verified, int removed) {
+    return 'تم فحص $checked: $verified مؤكد، $removed مفقود أُزيل';
+  }
+
+  @override
+  String get storageAccessLabel => 'صلاحية التخزين';
+
+  @override
+  String get copyPath => 'نسخ المسار';
+
+  @override
+  String get pathCopied => 'تم نسخ المسار';
+
+  @override
+  String get revealFolder => 'فتح المجلد';
+
+  @override
+  String get errorExportVerifyFailed =>
+      'تعذر التحقق من الملف المُصدَّر على القرص.';
+
+  @override
+  String get errorExportEmptyFile => 'لم يُكتب شيء: الملف الناتج فارغ.';
+
+  @override
+  String get studioMenuTitle => 'إجراءات Study Studio';
+
+  @override
+  String get studioFilterAll => 'الكل';
+
+  @override
+  String get studioFilterNotes => 'الملاحظات';
+
+  @override
+  String get studioFilterSummaries => 'الملخصات';
+
+  @override
+  String get studioFilterFlashcards => 'البطاقات';
+
+  @override
+  String get studioFilterQuiz => 'الاختبارات';
+
+  @override
+  String get studioFilterAudio => 'الصوت';
+
+  @override
+  String get studioFilterVisuals => 'المرئيات';
+
+  @override
+  String get flashcardShowAnswer => 'اضغط لعرض الإجابة';
+
+  @override
+  String get flashcardKnow => 'أعرفها';
+
+  @override
+  String get flashcardReview => 'راجعها لاحقاً';
+
+  @override
+  String flashcardProgress(int current, int total) {
+    return 'البطاقة $current من $total';
+  }
+
+  @override
+  String quizScore(int score, int total) {
+    return 'النتيجة: $score/$total';
+  }
+
+  @override
+  String get searchChats => 'بحث في المحادثات';
+
+  @override
+  String get pinChat => 'تثبيت المحادثة';
+
+  @override
+  String get unpinChat => 'إلغاء التثبيت';
+
+  @override
+  String get pinnedChats => 'المثبتة';
+
+  @override
+  String get retryExport => 'إعادة التصدير';
+
+  @override
+  String get starterExplainConcept => 'اشرح مفهوماً ببساطة';
+
+  @override
+  String get starterDraftPlan => 'اكتب خطة خطوة بخطوة';
+
+  @override
+  String get starterSummarizeText => 'لخّص نصاً سألصقه';
+
+  @override
+  String get starterNotebookKeyPoints => 'أهم النقاط من مصادري';
+
+  @override
+  String get starterNotebookQuiz => 'اختبرني على هذا الدفتر';
+
+  @override
+  String get starterNotebookExplain => 'اشرح أصعب موضوع';
+
+  @override
+  String get agentThinking => 'جارٍ التفكير…';
+
+  @override
+  String get agentPlanTitle => 'الخطة';
+
+  @override
+  String get copyMessage => 'نسخ';
+
+  @override
+  String get copiedMessage => 'تم النسخ';
+
+  @override
+  String get speakMessage => 'قراءة بصوت عالٍ';
+
+  @override
+  String get stopSpeaking => 'إيقاف';
+
+  @override
+  String get contextMeterLabel => 'الاستناد إلى السياق';
+
+  @override
+  String contextMeterValue(int count) {
+    return '$count مقطع مصدر';
+  }
+
+  @override
+  String get testConnection => 'اختبار الاتصال';
+
+  @override
+  String get connectionOk => 'متصل';
+
+  @override
+  String get connectionFailed => 'فشل الاتصال';
+
+  @override
+  String get filePreviewTitle => 'معاينة الملف';
+
+  @override
+  String get missingFileBadge => 'ملف مفقود';
+
+  @override
+  String get batchSelect => 'تحديد';
+
+  @override
+  String get batchDone => 'تم';
+
+  @override
+  String get reIndex => 'إعادة الفهرسة';
+
+  @override
+  String get removeSelected => 'إزالة المحدد';
+
+  @override
+  String get storagePathLabel => 'مسار التخزين';
+
+  @override
+  String get indexedStatus => 'مفهرس';
+
+  @override
+  String get lastExportLabel => 'آخر تصدير';
+
+  @override
+  String get neverExported => 'لم يُصدَّر بعد';
+
+  @override
+  String sourceIndexing(int percent) {
+    return 'الفهرسة… $percent%';
+  }
+
+  @override
+  String get zoomIn => 'تكبير';
+
+  @override
+  String get zoomOut => 'تصغير';
+
+  @override
+  String get resetZoom => 'إعادة الضبط';
+
+  @override
+  String get notebookHealth => 'صحة الدفتر';
+
+  @override
+  String get addSourceFirst => 'أضف مصادر لفتح Study Studio.';
+
+  @override
+  String exportedTo(String path) {
+    return 'تم التصدير والتحقق: $path';
+  }
+
+  @override
+  String get exportVerifiedBadge => 'مؤكد';
+
+  @override
+  String get autoExportFailed => 'تم التوليد، لكن فشل التصدير التلقائي للملف.';
+
+  @override
+  String get shareFile => 'مشاركة';
+
+  @override
+  String get htmlPreview => 'معاينة';
+
+  @override
+  String get closePreview => 'إغلاق';
+
+  @override
+  String get audioTranscript => 'النص';
+
+  @override
+  String get markdownWrap => 'التفاف';
+
+  @override
+  String get markdownNoWrap => 'بلا التفاف';
+
+  @override
+  String get markdownCopy => 'نسخ';
+
+  @override
+  String get markdownCopied => 'تم النسخ';
+
+  @override
+  String get toolExportAction => 'تصدير';
+
+  @override
+  String get toolOpenAction => 'فتح';
+
+  @override
+  String get notebooksArchived => 'المؤرشفة';
+
+  @override
+  String get activeNotebooks => 'النشطة';
+
+  @override
+  String get noApiKeySet => 'لا يوجد مفتاح API';
+
+  @override
+  String get apiKeyHealthy => 'المفتاح محفوظ';
+
+  @override
+  String get latencyLabel => 'زمن الاستجابة';
+
+  @override
+  String get modelLabel => 'النموذج';
+
+  @override
+  String mcpToolCount(int count) {
+    return '$count أدوات';
+  }
+
+  @override
+  String get mcpConnectionOk => 'متصل';
+
+  @override
+  String get mcpConnectionFailed => 'فشل الاتصال';
+
+  @override
+  String get branchCopy => 'نسخة فرعية';
+
+  @override
+  String get undone => 'تم التراجع';
+
+  @override
+  String get archivedToast => 'تمت الأرشفة';
+
+  @override
+  String get deletedToast => 'تم الحذف';
+
+  @override
+  String get sourcePreviewTitle => 'معاينة المصدر';
+
+  @override
+  String get sourcePreviewEmpty => 'لا يوجد محتوى مفهرس للمعاينة بعد.';
+
+  @override
+  String selectedItems(int count) {
+    return 'تم تحديد $count';
+  }
+
+  @override
+  String get citationHighlighted => 'المقطع المُشار إليه';
+
+  @override
+  String get noSourcesForCitation => 'معاينة المصدر غير متاحة';
+
+  @override
+  String get shortcutsTitle => 'اختصارات لوحة المفاتيح';
+
+  @override
+  String get shortcutsHint =>
+      'Ctrl+K بحث · Ctrl+N محادثة جديدة · Ctrl+/ الاختصارات';
+
+  @override
+  String visibleSources(int shown, int total) {
+    return 'عرض $shown من $total';
+  }
+
+  @override
+  String get clearSearch => 'مسح';
+
+  @override
+  String get searchingSources => 'بحث في المصادر';
+
+  @override
+  String get repairAllVerified => 'كل الملفات المفهرسة مؤكدة على القرص.';
+
+  @override
+  String get openInAppPreview => 'معاينة داخل التطبيق';
+
+  @override
+  String get notebookSlugHint => 'يُحفظ في Documents/QubitAgent/<اسم الدفتر>/';
+
+  @override
+  String get todayLabel => 'اليوم';
+
+  @override
+  String get yesterdayLabel => 'أمس';
+
+  @override
+  String get renameNotebook => 'إعادة تسمية';
+
+  @override
+  String get newNoteTitleDefault => 'ملاحظة بلا عنوان';
+
+  @override
+  String get generateWhiteboardDup => 'الخط الزمني للسبورة';
+
+  @override
+  String get generateVisualDiagram => 'مخطط مرئي';
 }

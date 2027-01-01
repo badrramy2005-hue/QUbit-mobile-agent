@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -309,6 +310,68 @@ class SourceIngestionService {
       remoteUrl: remoteUrl,
       status: SourceStatus.parsing,
     );
+  }
+
+  /// Rebuilds chunks for an existing source from its stored text (or from the
+  /// original local file when no chunks were produced yet).
+  Future<SourceEntity> reindex(SourceEntity source) async {
+    await sources.updateStatus(source.id, SourceStatus.parsing);
+    final existing = await sources.getChunkContents(source.id);
+    if (existing.isNotEmpty) {
+      await sources.deleteChunks(source.id);
+      final text = existing.join('\n\n');
+      return _ingest(source, () => ingestPlainText(text));
+    }
+    final path = source.localPath;
+    if (path != null && path.isNotEmpty) {
+      try {
+        final data = await File(path).readAsBytes();
+        if (data.length > maxDocumentBytes) {
+          await sources.updateStatus(
+            source.id,
+            SourceStatus.failed,
+            errorCode: 'source_too_large',
+          );
+          return (await sources.getSource(source.id))!;
+        }
+        final mime = source.mimeType;
+        if (mime == 'application/pdf') {
+          return await _ingest(source, () => ingestPdfBytes(data));
+        }
+        if (mime.startsWith('image/')) {
+          return await _ingestImage(source, data, mime);
+        }
+        if (mime.startsWith('audio/')) {
+          return await _ingestAudio(source, data, source.title);
+        }
+        final ext = source.title.contains('.')
+            ? source.title.split('.').last.toLowerCase()
+            : '';
+        return await _ingest(source, () => ingestDocumentBytes(data, ext));
+      } catch (_) {
+        await sources.updateStatus(
+          source.id,
+          SourceStatus.failed,
+          errorCode: 'file_read_failed',
+        );
+        return (await sources.getSource(source.id))!;
+      }
+    }
+    final url = source.remoteUrl;
+    if (url != null && url.isNotEmpty) {
+      await sources.deleteChunks(source.id);
+      final extractor = LinkMediaExtractor(dio: dio, byok: byok, api: api);
+      return _ingest(source, () async {
+        final content = await extractor.extractUrl(url);
+        return ingestPlainText(content.text);
+      });
+    }
+    await sources.updateStatus(
+      source.id,
+      SourceStatus.failed,
+      errorCode: 'empty_source',
+    );
+    return (await sources.getSource(source.id))!;
   }
 
   Future<SourceEntity> _ingest(

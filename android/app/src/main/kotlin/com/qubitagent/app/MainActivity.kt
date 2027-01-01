@@ -1,12 +1,18 @@
 package com.qubitagent.app
 
+import android.content.ContentValues
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
 import android.provider.DocumentsContract
+import android.provider.MediaStore
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 
 class MainActivity : FlutterActivity() {
@@ -46,9 +52,12 @@ class MainActivity : FlutterActivity() {
                     when (call.method) {
                         "pickDirectory" -> pickDirectory(call, result)
                         "writeFile" -> writeFile(call, result)
+                        "writeDefaultFile" -> writeDefaultFile(call, result)
+                        "verifyFile" -> verifyFile(call, result)
                         "openFile" -> openFile(call, result)
                         "shareFile" -> shareFile(call, result)
                         "deleteFile" -> deleteFile(call, result)
+                        "revealFolder" -> revealFolder(call, result)
                         else -> result.notImplemented()
                     }
                 } catch (e: Exception) {
@@ -114,6 +123,178 @@ class MainActivity : FlutterActivity() {
             out.flush()
         } ?: throw IOException("openOutputStream failed")
         result.success(fileUri.toString())
+    }
+
+    /**
+     * Writes into public Documents/QubitAgent/... without requiring a SAF pick.
+     * Uses MediaStore on Android 10+ (scoped storage friendly); falls back to
+     * the legacy public Documents directory on older devices.
+     */
+    private fun writeDefaultFile(call: MethodCall, result: MethodChannel.Result) {
+        val relativePath = call.argument<String>("relativePath") ?: ""
+        val fileName = call.argument<String>("fileName")
+        val mimeType = call.argument<String>("mimeType") ?: "application/octet-stream"
+        val bytes = call.argument<ByteArray>("bytes")
+        if (fileName.isNullOrEmpty() || bytes == null) {
+            result.error("invalid_args", "Missing writeDefaultFile arguments", null)
+            return
+        }
+        val cleanRelative = relativePath.split('/')
+            .filter { it.isNotBlank() && it != "." && it != ".." }
+            .joinToString("/")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val resolver = contentResolver
+            val collection = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            val relativeDir = if (cleanRelative.isEmpty()) {
+                "${Environment.DIRECTORY_DOCUMENTS}/"
+            } else {
+                "${Environment.DIRECTORY_DOCUMENTS}/$cleanRelative/"
+            }
+            // Replace an existing document with the same name in the same folder.
+            try {
+                val selection = "${MediaStore.MediaColumns.RELATIVE_PATH}=? AND ${MediaStore.MediaColumns.DISPLAY_NAME}=?"
+                resolver.delete(collection, selection, arrayOf(relativeDir, fileName))
+            } catch (_: Exception) {
+                // Best-effort overwrite; MediaStore may create a distinct copy.
+            }
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+                put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
+                put(MediaStore.MediaColumns.RELATIVE_PATH, relativeDir)
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+            val uri = resolver.insert(collection, values) ?: throw IOException("MediaStore insert failed")
+            resolver.openOutputStream(uri, "wt")?.use { out ->
+                out.write(bytes)
+                out.flush()
+            } ?: throw IOException("openOutputStream failed")
+            values.clear()
+            values.put(MediaStore.MediaColumns.IS_PENDING, 0)
+            resolver.update(uri, values, null, null)
+            result.success(uri.toString())
+            return
+        }
+        @Suppress("DEPRECATION")
+        val base = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS)
+        val targetDir = if (cleanRelative.isEmpty()) {
+            File(base, "QubitAgent")
+        } else {
+            File(base, cleanRelative)
+        }
+        targetDir.mkdirs()
+        val file = File(targetDir, fileName)
+        FileOutputStream(file, false).use { out ->
+            out.write(bytes)
+            out.flush()
+        }
+        result.success(Uri.fromFile(file).toString())
+    }
+
+    private fun verifyFile(call: MethodCall, result: MethodChannel.Result) {
+        val uriString = call.argument<String>("uri")
+        if (uriString.isNullOrEmpty()) {
+            result.success(mapOf("exists" to false, "size" to 0, "readable" to false))
+            return
+        }
+        val uri = Uri.parse(uriString)
+        if (uri.scheme == "file") {
+            val file = File(uri.path ?: "")
+            val exists = file.exists()
+            val size = if (exists) file.length() else 0L
+            var readable = false
+            if (exists && size > 0) {
+                try {
+                    file.inputStream().use { input ->
+                        readable = input.read() >= 0
+                    }
+                } catch (_: Exception) {
+                    readable = false
+                }
+            }
+            result.success(mapOf("exists" to exists, "size" to size, "readable" to readable))
+            return
+        }
+        var size = 0L
+        var readable = false
+        var exists = false
+        try {
+            contentResolver.query(
+                uri,
+                arrayOf(MediaStore.MediaColumns.SIZE, MediaStore.MediaColumns.DISPLAY_NAME),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    exists = true
+                    val idx = cursor.getColumnIndex(MediaStore.MediaColumns.SIZE)
+                    if (idx >= 0 && !cursor.isNull(idx)) {
+                        size = cursor.getLong(idx)
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            exists = false
+        }
+        if (!exists) {
+            // Some providers do not expose a query cursor; probe by opening.
+            try {
+                contentResolver.openInputStream(uri)?.use { input ->
+                    val first = input.read()
+                    readable = first >= 0
+                    exists = true
+                    if (size <= 0) {
+                        size = 1
+                        var total = 1L
+                        val buffer = ByteArray(8192)
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read <= 0) break
+                            total += read
+                        }
+                        size = total
+                    }
+                }
+            } catch (_: Exception) {
+                exists = false
+            }
+        } else if (size > 0) {
+            try {
+                contentResolver.openInputStream(uri)?.use { input ->
+                    readable = input.read() >= 0
+                }
+            } catch (_: Exception) {
+                readable = false
+            }
+        }
+        result.success(mapOf("exists" to exists, "size" to size, "readable" to readable))
+    }
+
+    private fun revealFolder(call: MethodCall, result: MethodChannel.Result) {
+        val uriString = call.argument<String>("uri")
+        if (uriString.isNullOrEmpty()) {
+            result.success(false)
+            return
+        }
+        try {
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(Uri.parse(uriString), "vnd.android.document/directory")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+            result.success(true)
+        } catch (_: Exception) {
+            try {
+                val fallback = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(Uri.parse(uriString), "*/*")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                startActivity(fallback)
+                result.success(true)
+            } catch (_: Exception) {
+                result.success(false)
+            }
+        }
     }
 
     private fun ensureFolder(treeUri: Uri, parentDocUri: Uri, name: String): Uri {
@@ -196,10 +377,12 @@ class MainActivity : FlutterActivity() {
             return
         }
         try {
-            val deleted = DocumentsContract.deleteDocument(
-                contentResolver,
-                Uri.parse(uriString)
-            )
+            val uri = Uri.parse(uriString)
+            val deleted = try {
+                DocumentsContract.deleteDocument(contentResolver, uri)
+            } catch (_: Exception) {
+                contentResolver.delete(uri, null, null) > 0
+            }
             result.success(deleted)
         } catch (_: Exception) {
             result.success(false)

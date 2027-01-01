@@ -24,6 +24,8 @@ String localizedError(AppLocalizations l10n, String? code) {
     'empty_response' => l10n.errorEmptyResponse,
     'export_directory_not_set' => l10n.errorExportDirectoryNotSet,
     'export_write_failed' || 'export_failed' => l10n.errorExportWriteFailed,
+    'export_verify_failed' => l10n.errorExportVerifyFailed,
+    'export_empty_file' => l10n.errorExportEmptyFile,
     'export_audio_unavailable' => l10n.errorExportAudioUnavailable,
     'web_search_failed' => l10n.errorWebSearchFailed,
     'extraction_failed' => l10n.errorExtractionFailed,

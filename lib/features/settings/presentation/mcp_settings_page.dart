@@ -21,7 +21,36 @@ class McpSettingsPage extends ConsumerStatefulWidget {
 class _McpSettingsPageState extends ConsumerState<McpSettingsPage> {
   final Map<String, List<McpTool>> _tools = {};
   final Set<String> _syncing = {};
+  final Set<String> _testing = {};
+  final Map<String, int> _latencyMs = {};
   final Map<String, String> _errors = {};
+
+  Future<void> _testConnection(McpServerEntity server) async {
+    if (_testing.contains(server.id)) return;
+    setState(() {
+      _testing.add(server.id);
+      _latencyMs.remove(server.id);
+    });
+    final stopwatch = Stopwatch()..start();
+    try {
+      final tools = await ref.read(mcpServiceProvider).syncTools(server);
+      stopwatch.stop();
+      if (!mounted) return;
+      setState(() {
+        _tools[server.id] = tools;
+        _latencyMs[server.id] = stopwatch.elapsedMilliseconds;
+        _errors.remove(server.id);
+      });
+    } on AppFailure catch (e) {
+      if (!mounted) return;
+      setState(() => _errors[server.id] = e.code);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _errors[server.id] = 'mcp_unreachable');
+    } finally {
+      if (mounted) setState(() => _testing.remove(server.id));
+    }
+  }
 
   Future<void> _addServer([McpServerEntity? existing]) async {
     final l10n = AppLocalizations.of(context);
@@ -137,7 +166,7 @@ class _McpSettingsPageState extends ConsumerState<McpSettingsPage> {
         ),
       ],
       body: ListView(
-        padding: const EdgeInsetsDirectional.fromSTEB(14, 76, 14, 32),
+        padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 14, 32),
         children: [
           Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(4, 0, 4, 12),
@@ -157,12 +186,29 @@ class _McpSettingsPageState extends ConsumerState<McpSettingsPage> {
             data: (servers) {
               if (servers.isEmpty) {
                 return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 48),
+                  padding: const EdgeInsets.symmetric(vertical: 40),
                   child: Center(
-                    child: Text(
-                      l10n.mcpServersEmpty,
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyMedium,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.hub_outlined,
+                          size: 44,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          l10n.mcpServersEmpty,
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                        const SizedBox(height: 14),
+                        FilledButton.icon(
+                          onPressed: () => _addServer(),
+                          icon: const Icon(Icons.add, size: 18),
+                          label: Text(l10n.addMcpServer),
+                        ),
+                      ],
                     ),
                   ),
                 );
@@ -175,6 +221,8 @@ class _McpSettingsPageState extends ConsumerState<McpSettingsPage> {
                       tools:
                           _tools[server.id] ?? service.cachedTools(server.id),
                       syncing: _syncing.contains(server.id),
+                      testing: _testing.contains(server.id),
+                      latencyMs: _latencyMs[server.id],
                       errorCode: _errors[server.id],
                       onToggleEnabled: (value) async {
                         await ref
@@ -182,6 +230,7 @@ class _McpSettingsPageState extends ConsumerState<McpSettingsPage> {
                             .setEnabled(server.id, value);
                       },
                       onSync: () => _sync(server),
+                      onTest: () => _testConnection(server),
                       onEdit: () => _addServer(server),
                       onDelete: () => _delete(server),
                       onToggleTool: (tool, enabled) => service.toggleTool(
@@ -205,9 +254,12 @@ class _ServerCard extends ConsumerWidget {
     required this.server,
     required this.tools,
     required this.syncing,
+    required this.testing,
+    required this.latencyMs,
     required this.errorCode,
     required this.onToggleEnabled,
     required this.onSync,
+    required this.onTest,
     required this.onEdit,
     required this.onDelete,
     required this.onToggleTool,
@@ -216,9 +268,12 @@ class _ServerCard extends ConsumerWidget {
   final McpServerEntity server;
   final List<McpTool>? tools;
   final bool syncing;
+  final bool testing;
+  final int? latencyMs;
   final String? errorCode;
   final ValueChanged<bool> onToggleEnabled;
   final VoidCallback onSync;
+  final VoidCallback onTest;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
   final Future<void> Function(String tool, bool enabled) onToggleTool;
@@ -325,6 +380,35 @@ class _ServerCard extends ConsumerWidget {
                     : const Icon(Icons.sync, size: 16),
                 label: Text(syncing ? l10n.mcpSyncing : l10n.mcpSyncTools),
               ),
+              if (tools != null)
+                Chip(
+                  visualDensity: VisualDensity.compact,
+                  label: Text(l10n.mcpToolCount(tools!.length)),
+                ),
+              OutlinedButton.icon(
+                onPressed: testing ? null : onTest,
+                icon: testing
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.network_ping, size: 16),
+                label: Text(
+                  errorCode != null
+                      ? l10n.mcpConnectionFailed
+                      : latencyMs != null
+                      ? l10n.mcpConnectionOk
+                      : l10n.testConnection,
+                ),
+              ),
+              if (latencyMs != null)
+                Text(
+                  '${l10n.latencyLabel}: $latencyMs ms',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
             ],
           ),
           if (errorCode != null)

@@ -46,6 +46,38 @@ class ArtifactExportService {
     return supportedFormatsFor(artifact.type, artifact.payload);
   }
 
+  /// Default self-contained format written automatically after every Studio
+  /// action so no generated artifact is ever memory-only.
+  String defaultFormatFor(StudioArtifact artifact) {
+    final key = exportMatrixKey(artifact.type, artifact.payload);
+    return switch (key) {
+      'note' => 'md',
+      'outline' => 'md',
+      'summary' || 'study_guide' => 'html',
+      'flashcards' => 'html',
+      'quiz' => 'html',
+      'audio' => 'html',
+      'whiteboard' => 'html',
+      'visual' => 'html',
+      _ => 'json',
+    };
+  }
+
+  /// Mandatory automatic export used by every Study Studio action. Writes the
+  /// default format into external storage, verifies it, and indexes it.
+  Future<ExportedFileResult> exportDefault({
+    required StudioArtifact artifact,
+    required String notebookTitle,
+    required String languageCode,
+  }) {
+    return export(
+      artifact: artifact,
+      notebookTitle: notebookTitle,
+      format: defaultFormatFor(artifact),
+      languageCode: languageCode,
+    );
+  }
+
   Future<ExportedFileResult> export({
     required StudioArtifact artifact,
     required String notebookTitle,
@@ -193,7 +225,14 @@ class ArtifactExportService {
         if (script == null) throw const ExportDirectoryException('export_failed');
         switch (format) {
           case 'html':
-            final audioBytes = await audioExport?.synthesizeMp3(script);
+            Uint8List? audioBytes;
+            try {
+              audioBytes = await audioExport?.synthesizeMp3(script);
+            } catch (_) {
+              // No TTS capability/key configured: still export the full
+              // self-contained transcript player (non-empty HTML file).
+              audioBytes = null;
+            }
             return _utf8Bytes(
               buildAudioHtml(
                 script: script,

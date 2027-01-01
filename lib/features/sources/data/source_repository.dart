@@ -137,4 +137,22 @@ class SourceRepository {
         .getSingle();
     return row.read<int>('c');
   }
+
+  Future<List<String>> getChunkContents(String sourceId, {int limit = 50}) async {
+    final rows = await _db
+        .customSelect(
+          'SELECT raw_content FROM source_chunks WHERE source_id = ? '
+          'ORDER BY chunk_index ASC LIMIT ?',
+          variables: [Variable.withString(sourceId), Variable.withInt(limit)],
+        )
+        .get();
+    return rows.map((r) => r.read<String>('raw_content')).toList();
+  }
+
+  Future<void> deleteChunks(String sourceId) async {
+    await _db.customStatement(
+      'DELETE FROM source_chunks WHERE source_id = ?',
+      [sourceId],
+    );
+  }
 }

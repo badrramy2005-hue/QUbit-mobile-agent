@@ -13,48 +13,43 @@ class NotebookRepository {
     return _db
         .customSelect(
           'SELECT n.id, n.title, n.description, n.created_at, n.updated_at, n.is_archived, '
-          '(SELECT COUNT(*) FROM sources s WHERE s.notebook_id = n.id) AS source_count '
+          '(SELECT COUNT(*) FROM sources s WHERE s.notebook_id = n.id) AS source_count, '
+          "(SELECT COUNT(*) FROM sources s WHERE s.notebook_id = n.id AND s.status = 'indexed') AS indexed_count, "
+          '(SELECT MAX(e.created_at) FROM exported_files e WHERE e.notebook_id = n.id) AS last_export_at '
           'FROM notebooks n ORDER BY n.updated_at DESC',
-          readsFrom: {_db.notebooks, _db.sources},
+          readsFrom: {_db.notebooks, _db.sources, _db.exportedFiles},
         )
         .watch()
         .map(
-          (rows) => rows
-              .map(
-                (r) => NotebookSummary(
-                  id: r.read<String>('id'),
-                  title: r.read<String>('title'),
-                  description: r.readNullable<String>('description'),
-                  createdAt: r.read<int>('created_at'),
-                  updatedAt: r.read<int>('updated_at'),
-                  isArchived: r.read<int>('is_archived') != 0,
-                  sourceCount: r.read<int>('source_count'),
-                ),
-              )
-              .toList(),
+          (rows) => rows.map(_mapSummary).toList(),
         );
   }
+
+  NotebookSummary _mapSummary(QueryRow r) => NotebookSummary(
+    id: r.read<String>('id'),
+    title: r.read<String>('title'),
+    description: r.readNullable<String>('description'),
+    createdAt: r.read<int>('created_at'),
+    updatedAt: r.read<int>('updated_at'),
+    isArchived: r.read<int>('is_archived') != 0,
+    sourceCount: r.read<int>('source_count'),
+    indexedSourceCount: r.read<int>('indexed_count'),
+    lastExportAt: r.readNullable<int>('last_export_at'),
+  );
 
   Future<NotebookSummary?> getSummary(String id) async {
     final rows = await _db
         .customSelect(
           'SELECT n.id, n.title, n.description, n.created_at, n.updated_at, n.is_archived, '
-          '(SELECT COUNT(*) FROM sources s WHERE s.notebook_id = n.id) AS source_count '
+          '(SELECT COUNT(*) FROM sources s WHERE s.notebook_id = n.id) AS source_count, '
+          "(SELECT COUNT(*) FROM sources s WHERE s.notebook_id = n.id AND s.status = 'indexed') AS indexed_count, "
+          '(SELECT MAX(e.created_at) FROM exported_files e WHERE e.notebook_id = n.id) AS last_export_at '
           'FROM notebooks n WHERE n.id = ?',
           variables: [Variable.withString(id)],
         )
         .get();
     if (rows.isEmpty) return null;
-    final r = rows.first;
-    return NotebookSummary(
-      id: r.read<String>('id'),
-      title: r.read<String>('title'),
-      description: r.readNullable<String>('description'),
-      createdAt: r.read<int>('created_at'),
-      updatedAt: r.read<int>('updated_at'),
-      isArchived: r.read<int>('is_archived') != 0,
-      sourceCount: r.read<int>('source_count'),
-    );
+    return _mapSummary(rows.first);
   }
 
   Future<String> create({required String title, String? description}) async {

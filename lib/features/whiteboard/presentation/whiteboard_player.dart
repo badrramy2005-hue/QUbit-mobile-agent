@@ -28,6 +28,81 @@ class _WhiteboardViewerState extends ConsumerState<WhiteboardViewer> {
   FlutterTts? _tts;
   bool _ttsConfigured = false;
   Future<void>? _ttsReady;
+  final TransformationController _transform = TransformationController();
+
+  void _zoomTo(double target) {
+    final clamped = target.clamp(0.6, 4.0);
+    _transform.value = Matrix4.identity()
+      ..scaleByDouble(clamped, clamped, clamped, 1);
+  }
+
+  Future<void> _showZoomSheet() async {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: theme.colorScheme.surface.withValues(alpha: 0.96),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 18),
+          child: ValueListenableBuilder<Matrix4>(
+            valueListenable: _transform,
+            builder: (context, matrix, _) {
+              final scale = matrix.getMaxScaleOnAxis();
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${(scale * 100).round()}%',
+                    style: theme.textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      IconButton.outlined(
+                        tooltip: l10n.zoomOut,
+                        onPressed: scale <= 0.61
+                            ? null
+                            : () => _zoomTo(scale / 1.25),
+                        icon: const Icon(Icons.zoom_out),
+                      ),
+                      Expanded(
+                        child: Slider(
+                          value: scale.clamp(0.6, 4.0),
+                          min: 0.6,
+                          max: 4.0,
+                          divisions: 17,
+                          label: '${(scale * 100).round()}%',
+                          onChanged: _zoomTo,
+                        ),
+                      ),
+                      IconButton.outlined(
+                        tooltip: l10n.zoomIn,
+                        onPressed: scale >= 3.99
+                            ? null
+                            : () => _zoomTo(scale * 1.25),
+                        icon: const Icon(Icons.zoom_in),
+                      ),
+                    ],
+                  ),
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: TextButton.icon(
+                      onPressed: () => _zoomTo(1),
+                      icon: const Icon(Icons.restart_alt, size: 16),
+                      label: Text(l10n.resetZoom),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   void initState() {
@@ -145,6 +220,7 @@ class _WhiteboardViewerState extends ConsumerState<WhiteboardViewer> {
   @override
   void dispose() {
     _cancelPlaybackTimers();
+    _transform.dispose();
     super.dispose();
   }
 
@@ -208,11 +284,16 @@ class _WhiteboardViewerState extends ConsumerState<WhiteboardViewer> {
                     ),
                   ),
                   clipBehavior: Clip.antiAlias,
-                  child: CustomPaint(
-                    painter: TimelinePainter(
-                      timeline: timeline,
-                      visibleStep: _step,
-                      palette: palette,
+                  child: InteractiveViewer(
+                    transformationController: _transform,
+                    minScale: 0.6,
+                    maxScale: 4,
+                    child: CustomPaint(
+                      painter: TimelinePainter(
+                        timeline: timeline,
+                        visibleStep: _step,
+                        palette: palette,
+                      ),
                     ),
                   ),
                 ),
@@ -230,7 +311,10 @@ class _WhiteboardViewerState extends ConsumerState<WhiteboardViewer> {
                 label: '${_step + 1}/${timeline.steps.length}',
                 onChanged: (value) => _goToStep(value.round()),
               ),
-              Row(
+              Wrap(
+                spacing: 4,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   IconButton(
                     tooltip: l10n.whiteboardStepBack,
@@ -249,13 +333,16 @@ class _WhiteboardViewerState extends ConsumerState<WhiteboardViewer> {
                         : null,
                     icon: const Icon(Icons.skip_next),
                   ),
-                  const SizedBox(width: 6),
                   FilterChip(
                     label: Text(l10n.whiteboardAudioSync),
                     selected: _audioSync,
                     onSelected: _toggleAudioSync,
                   ),
-                  const Spacer(),
+                  IconButton(
+                    icon: const Icon(Icons.zoom_in_map_outlined),
+                    tooltip: l10n.zoomIn,
+                    onPressed: _showZoomSheet,
+                  ),
                   IconButton(
                     icon: const Icon(Icons.ios_share),
                     tooltip: l10n.whiteboardExport,
