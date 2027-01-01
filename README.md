@@ -4,6 +4,25 @@ A Flutter (Dart 3) mobile AI study and assistant app with Bring-Your-Own-Key (BY
 
 Built to the v2 engineering specification in [`qubit_agent_v2_engineering_specification.md`](qubit_agent_v2_engineering_specification.md).
 
+## Download
+
+Ready-to-install APK builds are published on the
+[GitHub Releases page](https://github.com/badrramy2005-hue/QUbit-mobile-agent/releases/latest).
+Download the latest `Qubit-agent-vX.Y.Z.apk` asset and install it on an Android
+device (enable installation from unknown sources). The APK is currently signed
+with a local QA key, so it is suitable for sideloading/testing rather than
+store publishing.
+
+### Versioning
+
+- Release tags use semantic versioning: `vMAJOR.MINOR.PATCH`.
+- `pubspec.yaml` uses `version: MAJOR.MINOR.PATCH+BUILD`, where the build
+  number is the Android `versionCode` and must increase for every release.
+- Each release includes the APK asset and release notes in [`CHANGELOG.md`](CHANGELOG.md).
+- To prepare a new release: bump `version` in `pubspec.yaml`, update
+  `CHANGELOG.md`, run the verification commands below, build the APK, commit,
+  tag `vX.Y.Z`, push the tag, and publish the APK on GitHub Releases.
+
 ## Features
 
 - **General Agent Chat (Mode A)**
