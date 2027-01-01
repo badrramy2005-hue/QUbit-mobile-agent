@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -61,6 +62,7 @@ class VisualService {
     if (chunks.isEmpty) throw const SourceFailure('no_sources');
     final cleanFocus = focus?.trim();
     final title = _artifactTitle(chunks, cleanFocus);
+    final citations = _sourceCitations(chunks);
 
     final allowFallback = await byok.getFallbackRoutingEnabled();
     final candidates = await router.routeCandidates(
@@ -96,6 +98,7 @@ class VisualService {
                 mode: VisualMode.image,
                 prompt: prompt,
                 mimeType: 'image/png',
+                citations: citations,
               ),
             ),
           );
@@ -110,6 +113,7 @@ class VisualService {
       chunks: chunks,
       focus: cleanFocus,
       title: title,
+      citations: citations,
     );
   }
 
@@ -118,6 +122,7 @@ class VisualService {
     required List<RetrievedChunk> chunks,
     required String? focus,
     required String title,
+    required List<String> citations,
   }) async {
     final prompt = buildVisualDiagramPrompt(chunks: chunks, focus: focus);
     final response = await studio.completeText(
@@ -126,7 +131,8 @@ class VisualService {
       structuredJson: false,
     );
 
-    final mermaidSource = extractMermaidCode(response);
+    final plan = _parseDiagramPlan(response);
+    final mermaidSource = plan?.mermaid ?? extractMermaidCode(response);
     if (mermaidSource != null) {
       try {
         final graph = parseMermaidDiagram(
@@ -147,6 +153,8 @@ class VisualService {
               mode: VisualMode.mermaid,
               prompt: prompt,
               mermaid: mermaidSource,
+              nodeDetails: plan?.details ?? const {},
+              citations: citations,
             ),
           ),
         );
@@ -169,6 +177,7 @@ class VisualService {
               prompt: prompt,
               svg: safeSvg,
               mimeType: 'image/svg+xml',
+              citations: citations,
             ),
           ),
         );
@@ -177,6 +186,57 @@ class VisualService {
       }
     }
     throw const EmptyResponseFailure();
+  }
+
+  List<String> _sourceCitations(List<RetrievedChunk> chunks) {
+    final seen = <String>{};
+    final result = <String>[];
+    for (final chunk in chunks) {
+      final title = chunk.sourceTitle.trim();
+      final locator = chunk.locatorLabel.trim();
+      final label = title.isEmpty
+          ? locator
+          : locator.isEmpty
+          ? title
+          : '$title ($locator)';
+      if (label.isNotEmpty && seen.add(label)) result.add(label);
+    }
+    return result;
+  }
+
+  _DiagramPlan? _parseDiagramPlan(String response) {
+    var text = response.trim();
+    if (text.isEmpty) return null;
+    final fence = RegExp(r'```(?:json)?\s*([\s\S]*?)```').firstMatch(text);
+    if (fence != null && fence.group(1) != null) {
+      text = fence.group(1)!.trim();
+    } else if (!text.startsWith('{')) {
+      final start = text.indexOf('{');
+      final end = text.lastIndexOf('}');
+      if (start < 0 || end <= start) return null;
+      text = text.substring(start, end + 1);
+    }
+    try {
+      final decoded = jsonDecode(text);
+      if (decoded is! Map) return null;
+      final map = Map<String, dynamic>.from(decoded);
+      final mermaid = map['mermaid'];
+      if (mermaid is! String || mermaid.trim().isEmpty) return null;
+      final details = <String, VisualNodeDetail>{};
+      final rawNodes = map['nodes'];
+      if (rawNodes is Map) {
+        for (final entry in rawNodes.entries) {
+          if (entry.key is! String || entry.value is! Map) continue;
+          final detail = VisualNodeDetail.fromJson(
+            Map<String, dynamic>.from(entry.value as Map),
+          );
+          if (!detail.isEmpty) details[entry.key as String] = detail;
+        }
+      }
+      return _DiagramPlan(mermaid: mermaid.trim(), details: details);
+    } on FormatException {
+      return null;
+    }
   }
 
   String _artifactTitle(List<RetrievedChunk> chunks, String? focus) {
@@ -188,4 +248,11 @@ class VisualService {
     final title = 'Visual · ${base.trim()}';
     return title.length > 60 ? '${title.substring(0, 59)}…' : title;
   }
+}
+
+class _DiagramPlan {
+  const _DiagramPlan({required this.mermaid, required this.details});
+
+  final String mermaid;
+  final Map<String, VisualNodeDetail> details;
 }

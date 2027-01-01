@@ -156,16 +156,21 @@ String buildVisualHtml({
               },
             )
             .toList();
+        final detail = payload.nodeDetails[node.id];
         nodesJson[node.id] = {
           'label': node.label,
           'shape': node.shape.name,
           'incoming': incoming,
           'outgoing': outgoing,
+          'definition': detail?.definition,
+          'examples': detail?.examples ?? const <String>[],
+          'citation': detail?.citation,
         };
       }
       meta = {
         'title': title,
         'prompt': payload.prompt,
+        'citations': payload.citations,
       };
     case VisualMode.svg:
       final sanitized = sanitizeSvg(payload.svg ?? '');
@@ -175,6 +180,7 @@ String buildVisualHtml({
       meta = {
         'title': title,
         'prompt': payload.prompt,
+        'citations': payload.citations,
       };
     case VisualMode.image:
       isGraph = false;
@@ -189,6 +195,7 @@ String buildVisualHtml({
       meta = {
         'title': title,
         'prompt': payload.prompt,
+        'citations': payload.citations,
       };
   }
 
@@ -296,7 +303,7 @@ function openDetail(id, fallback) {
   var node = NODES[id];
   var title = node ? node.label : (fallback && fallback.title) || id || L.detailsTitle;
   var definition = node
-    ? (node.label + (node.shape ? ' · ' + node.shape : ''))
+    ? (node.definition || (node.label + (node.shape ? ' (' + node.shape + ')' : '')))
     : (fallback && fallback.text) || id || '';
   detailTitle.textContent = title;
   var html = '<div class="block"><h5>' + L.definition + '</h5><p dir="auto">' + escHtml(definition) + '</p></div>';
@@ -314,9 +321,36 @@ function openDetail(id, fallback) {
         '</ul></div>';
     }
     html += '<div class="block"><h5>' + L.relations + '</h5>' + (relations || '<p class="muted">—</p>') + '</div>';
+    var examples = node.examples || [];
+    html += '<div class="block"><h5>' + L.examples + '</h5>';
+    if (examples.length) {
+      html += '<ul>' + examples.map(function (e) { return '<li dir="auto">' + escHtml(e) + '</li>'; }).join('') + '</ul>';
+    } else {
+      html += '<p class="muted">' + L.noExamples + '</p>';
+    }
+    html += '</div>';
+    var citations = [];
+    if (node.citation) citations.push(node.citation);
+    if (META.citations && META.citations.length) {
+      META.citations.forEach(function (c) { if (citations.indexOf(c) === -1) citations.push(c); });
+    }
+    html += '<div class="block"><h5>' + L.citation + '</h5>';
+    if (citations.length) {
+      html += '<ul>' + citations.map(function (c) { return '<li dir="auto">' + escHtml(c) + '</li>'; }).join('') + '</ul>';
+    } else {
+      html += '<p class="muted">' + L.noCitation + '</p>';
+    }
+    html += '</div>';
+  } else {
+    var citations = (META.citations || []);
+    html += '<div class="block"><h5>' + L.citation + '</h5>';
+    if (citations.length) {
+      html += '<ul>' + citations.map(function (c) { return '<li dir="auto">' + escHtml(c) + '</li>'; }).join('') + '</ul>';
+    } else {
+      html += '<p class="muted">' + L.noCitation + '</p>';
+    }
+    html += '</div>';
   }
-  html += '<div class="block"><h5>' + L.examples + '</h5><p class="muted">' + L.noExamples + '</p></div>';
-  html += '<div class="block"><h5>' + L.citation + '</h5><p class="muted">' + L.noCitation + '</p></div>';
   if (META.prompt && META.prompt.trim()) {
     html += '<div class="block"><h5>' + L.context + '</h5><p dir="auto" class="muted">' + escHtml(META.prompt) + '</p></div>';
   }

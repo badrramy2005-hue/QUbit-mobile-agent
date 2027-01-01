@@ -11,6 +11,7 @@ import '../../core/network/api_client.dart';
 import '../../core/security/secure_vault.dart';
 import '../../features/assistant/application/link_media_extractor.dart';
 import '../../features/assistant/application/web_search_service.dart';
+import '../../features/audio_overview/application/audio_export_service.dart';
 import '../../features/audio_overview/application/audio_overview_service.dart';
 import '../../features/byok/application/model_router.dart';
 import '../../features/byok/data/byok_repository.dart';
@@ -161,10 +162,18 @@ final externalExportManagerProvider = Provider<ExternalExportManager>((ref) {
   );
 });
 
+final audioExportServiceProvider = Provider<AudioExportService>((ref) {
+  return AudioExportService(
+    byok: ref.watch(byokRepositoryProvider),
+    api: ref.watch(byokApiClientProvider),
+  );
+});
+
 final artifactExportServiceProvider = Provider<ArtifactExportService>((ref) {
   return ArtifactExportService(
     manager: ref.watch(externalExportManagerProvider),
     studio: ref.watch(studioRepositoryProvider),
+    audioExport: ref.watch(audioExportServiceProvider),
   );
 });
 

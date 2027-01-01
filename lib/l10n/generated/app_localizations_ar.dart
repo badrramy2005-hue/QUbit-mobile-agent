@@ -759,6 +759,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get errorExportWriteFailed => 'تعذرت كتابة الملف المصدّر.';
 
   @override
+  String get errorExportAudioUnavailable =>
+      'تصدير الصوت يحتاج ملف تعريف BYOK يدعم تحويل النص إلى كلام مع نموذج صوتي.';
+
+  @override
   String get errorWebSearchFailed => 'فشل بحث الويب.';
 
   @override

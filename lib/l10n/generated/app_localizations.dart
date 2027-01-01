@@ -1526,6 +1526,12 @@ abstract class AppLocalizations {
   /// **'Could not write the exported file.'**
   String get errorExportWriteFailed;
 
+  /// No description provided for @errorExportAudioUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio export needs a BYOK profile with text-to-speech and an audio model.'**
+  String get errorExportAudioUnavailable;
+
   /// No description provided for @errorWebSearchFailed.
   ///
   /// In en, this message translates to:

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -14,6 +15,7 @@ import '../../../core/export/html_visual.dart';
 import '../../../core/export/html_whiteboard.dart';
 import '../../../core/export/pdf_builder.dart';
 import '../../../core/export/text_generators.dart';
+import '../../audio_overview/application/audio_export_service.dart';
 import '../../audio_overview/domain/audio_script.dart';
 import '../../visuals/domain/diagram_graph.dart';
 import '../../visuals/domain/visual_payload.dart';
@@ -28,10 +30,17 @@ class ArtifactExportService {
   ArtifactExportService({
     required this.manager,
     required this.studio,
+    this.audioExport,
+    this.tempDirProvider,
   });
 
   final ExternalExportManager manager;
   final StudioRepository studio;
+  final AudioExportService? audioExport;
+  final Future<Directory> Function()? tempDirProvider;
+
+  static Uint8List _utf8Bytes(String value) =>
+      Uint8List.fromList(utf8.encode(value));
 
   List<String> formatsFor(StudioArtifact artifact) {
     return supportedFormatsFor(artifact.type, artifact.payload);
@@ -128,9 +137,9 @@ class ArtifactExportService {
                   studyGuide: false,
                 ),
             };
-            return Uint8List.fromList(html.codeUnits);
+            return _utf8Bytes(html);
           case 'md':
-            return Uint8List.fromList(artifactToMarkdown(artifact).codeUnits);
+            return _utf8Bytes(artifactToMarkdown(artifact));
           case 'pdf':
             return buildMarkdownPdf(
               title: artifact.title,
@@ -148,9 +157,8 @@ class ArtifactExportService {
         final deck = FlashcardDeck.fromJson(payload ?? const {});
         switch (format) {
           case 'html':
-            return Uint8List.fromList(
-              buildFlashcardsHtml(deck: deck, languageCode: languageCode)
-                  .codeUnits,
+            return _utf8Bytes(
+              buildFlashcardsHtml(deck: deck, languageCode: languageCode),
             );
           case 'csv':
             return buildFlashcardsCsv(deck);
@@ -159,15 +167,17 @@ class ArtifactExportService {
           case 'apkg':
             return buildFlashcardsApkg(
               deck,
-              tempDirPath: (await getTemporaryDirectory()).path,
+              tempDirPath: (await (tempDirProvider?.call() ??
+                      getTemporaryDirectory()))
+                  .path,
             );
         }
       case 'quiz':
         final quiz = QuizArtifact.fromJson(payload ?? const {});
         switch (format) {
           case 'html':
-            return Uint8List.fromList(
-              buildQuizHtml(quiz: quiz, languageCode: languageCode).codeUnits,
+            return _utf8Bytes(
+              buildQuizHtml(quiz: quiz, languageCode: languageCode),
             );
           case 'json':
             return buildQuizJson(quiz);
@@ -183,30 +193,39 @@ class ArtifactExportService {
         if (script == null) throw const ExportDirectoryException('export_failed');
         switch (format) {
           case 'html':
-            return Uint8List.fromList(
-              buildAudioHtml(script: script, languageCode: languageCode)
-                  .codeUnits,
+            final audioBytes = await audioExport?.synthesizeMp3(script);
+            return _utf8Bytes(
+              buildAudioHtml(
+                script: script,
+                languageCode: languageCode,
+                audioBytes: audioBytes,
+                audioMime: 'audio/mpeg',
+              ),
             );
+          case 'mp3':
+            final audioBytes = await audioExport?.synthesizeMp3(script);
+            if (audioBytes == null || audioBytes.isEmpty) {
+              throw const ExportDirectoryException('export_audio_unavailable');
+            }
+            return audioBytes;
           case 'srt':
-            return Uint8List.fromList(buildSrt(script).codeUnits);
+            return _utf8Bytes(buildSrt(script));
           case 'vtt':
-            return Uint8List.fromList(buildVtt(script).codeUnits);
+            return _utf8Bytes(buildVtt(script));
         }
       case 'whiteboard':
         final timeline = WhiteboardTimeline.tryDecode(artifact.payloadJson);
         if (timeline == null) throw const ExportDirectoryException('export_failed');
         switch (format) {
           case 'html':
-            return Uint8List.fromList(
+            return _utf8Bytes(
               buildWhiteboardHtml(
                 timeline: timeline,
                 languageCode: languageCode,
-              ).codeUnits,
+              ),
             );
           case 'json':
-            return Uint8List.fromList(
-              WhiteboardTimeline.encode(timeline).codeUnits,
-            );
+            return _utf8Bytes(WhiteboardTimeline.encode(timeline));
           case 'png':
             return _renderWhiteboardPng(timeline, step: timeline.steps.length - 1);
           case 'pdf':
@@ -229,19 +248,19 @@ class ArtifactExportService {
             final imageBytes = payload.mode == VisualMode.image
                 ? await _readVisualImage(artifact)
                 : null;
-            return Uint8List.fromList(
+            return _utf8Bytes(
               buildVisualHtml(
                 title: artifact.title,
                 payload: payload,
                 languageCode: languageCode,
                 imageBytes: imageBytes,
-              ).codeUnits,
+              ),
             );
           case 'mmd':
             return buildMermaidText(payload.mermaid ?? '');
           case 'svg':
             if (payload.mode == VisualMode.svg) {
-              return Uint8List.fromList((payload.svg ?? '').codeUnits);
+              return _utf8Bytes(payload.svg ?? '');
             }
             if (payload.mode == VisualMode.image) {
               throw const ExportDirectoryException('export_unsupported_format:svg');
@@ -250,7 +269,7 @@ class ArtifactExportService {
               payload.mermaid ?? '',
               fallbackTitle: artifact.title,
             );
-            return Uint8List.fromList(buildDiagramSvg(graph).codeUnits);
+            return _utf8Bytes(buildDiagramSvg(graph));
           case 'png':
             if (payload.mode == VisualMode.image) {
               return _readVisualImage(artifact);
@@ -267,9 +286,9 @@ class ArtifactExportService {
       case 'note':
         switch (format) {
           case 'md':
-            return Uint8List.fromList(artifactToMarkdown(artifact).codeUnits);
+            return _utf8Bytes(artifactToMarkdown(artifact));
           case 'txt':
-            return Uint8List.fromList(artifactToMarkdown(artifact).codeUnits);
+            return _utf8Bytes(artifactToMarkdown(artifact));
           case 'pdf':
             return buildMarkdownPdf(
               title: artifact.title,

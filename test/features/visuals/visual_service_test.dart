@@ -206,6 +206,42 @@ void main() {
     expect(store.saved, isEmpty);
   });
 
+  test('stores grounded node details and citations from a JSON plan', () async {
+    await activate(
+      const ByokProfile(
+        id: 'p1',
+        providerId: 'custom',
+        displayName: 'Text',
+        baseUrl: 'https://api.example.test/v1',
+        defaultTextModel: 'text-model',
+        capabilities: {Capability.text},
+        isEnabled: true,
+      ),
+    );
+    final service = buildService((options) async {
+      if (options.uri.path.endsWith('/chat/completions')) {
+        return _chatContent(
+          '```json\n'
+          '{"mermaid":"flowchart TD\\n A[Cells] --> B[Mitochondria]",'
+          '"nodes":{"A":{"definition":"Basic unit of life.",'
+          '"examples":["Plant cells"],"citation":"Cells.pdf (p. 1)"},'
+          '"B":{"definition":"Energy producer."}}}\n'
+          '```',
+        );
+      }
+      return _json({}, 500);
+    });
+    final artifact = await service.generate(notebookId: 'nb1');
+    final payload = VisualPayload.tryDecode(artifact.payloadJson);
+    expect(payload?.mode, VisualMode.mermaid);
+    expect(payload?.nodeDetails['A']?.definition, 'Basic unit of life.');
+    expect(payload?.nodeDetails['A']?.examples, ['Plant cells']);
+    expect(payload?.nodeDetails['A']?.citation, 'Cells.pdf (p. 1)');
+    expect(payload?.nodeDetails['B']?.definition, 'Energy producer.');
+    expect(payload?.citations, isNotEmpty);
+    expect(payload?.citations.first, contains('Cells.pdf'));
+  });
+
   test('falls back to sanitized SVG when model returns svg', () async {
     await activate(
       const ByokProfile(

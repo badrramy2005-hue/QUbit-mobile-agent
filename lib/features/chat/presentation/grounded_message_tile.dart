@@ -151,11 +151,13 @@ class StreamingAnswerTile extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             for (final entry in trace) ToolPill(entry: entry),
-            Text(
-              text.isEmpty ? '…' : text,
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(height: 1.5),
+            RepaintBoundary(
+              child: Text(
+                text.isEmpty ? '…' : text,
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(height: 1.5),
+              ),
             ),
           ],
         ),

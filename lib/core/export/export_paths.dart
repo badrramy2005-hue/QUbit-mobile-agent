@@ -90,7 +90,7 @@ const Map<String, List<String>> exportMatrixFormats = {
   'outline': ['html', 'md', 'json', 'opml'],
   'flashcards': ['html', 'apkg', 'csv', 'json'],
   'quiz': ['html', 'pdf', 'json'],
-  'audio': ['html', 'mp3', 'm4a', 'srt', 'vtt'],
+  'audio': ['html', 'mp3', 'srt', 'vtt'],
   'whiteboard': ['html', 'pdf', 'png', 'json'],
   'visual': ['html', 'svg', 'png', 'mmd'],
 };

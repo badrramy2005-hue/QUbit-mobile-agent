@@ -548,6 +548,8 @@
   "@errorExportDirectoryNotSet": {},
   "errorExportWriteFailed": "Could not write the exported file.",
   "@errorExportWriteFailed": {},
+  "errorExportAudioUnavailable": "Audio export needs a BYOK profile with text-to-speech and an audio model.",
+  "@errorExportAudioUnavailable": {},
   "errorWebSearchFailed": "Web search failed.",
   "@errorWebSearchFailed": {},
   "errorExtractionFailed": "Could not extract content from the link.",

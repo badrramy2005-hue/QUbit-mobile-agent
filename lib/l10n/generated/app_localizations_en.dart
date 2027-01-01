@@ -763,6 +763,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errorExportWriteFailed => 'Could not write the exported file.';
 
   @override
+  String get errorExportAudioUnavailable =>
+      'Audio export needs a BYOK profile with text-to-speech and an audio model.';
+
+  @override
   String get errorWebSearchFailed => 'Web search failed.';
 
   @override

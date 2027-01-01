@@ -59,4 +59,40 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 100));
   });
+
+  testWidgets('creates a notebook from the library dialog', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [databaseProvider.overrideWithValue(db)],
+        child: const QubitApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(Scaffold).first),
+    );
+    container.read(routerProvider).go('/notebooks');
+    await tester.pumpAndSettle();
+
+    final context = tester.element(find.byType(Scaffold).first);
+    final l10n = AppLocalizations.of(context);
+    await tester.tap(find.text(l10n.newNotebook));
+    await tester.pumpAndSettle();
+
+    final fields = find.byType(TextField);
+    expect(fields, findsNWidgets(2));
+    await tester.enterText(fields.at(0), 'Cell Biology');
+    await tester.enterText(fields.at(1), 'Lecture notes');
+    await tester.pump();
+    await tester.tap(find.text(l10n.create));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Cell Biology'), findsOneWidget);
+    expect(find.text('Lecture notes'), findsOneWidget);
+    expect(find.text(l10n.emptyNotebooks), findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 100));
+  });
 }

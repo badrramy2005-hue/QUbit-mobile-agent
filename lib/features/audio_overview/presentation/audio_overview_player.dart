@@ -7,6 +7,7 @@ import '../../../app/di/providers.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../byok/domain/byok_profile.dart';
 import '../../studio/domain/studio_models.dart';
+import '../../studio/presentation/artifact_export_sheet.dart';
 import '../application/audio_playback_controller.dart';
 import '../domain/audio_script.dart';
 
@@ -73,6 +74,10 @@ class _AudioOverviewViewerState extends ConsumerState<AudioOverviewViewer> {
     setState(() => _controller = controller);
   }
 
+  Future<void> _export() {
+    return showArtifactExportSheet(context, ref, artifact: widget.artifact);
+  }
+
   @override
   void dispose() {
     _controller?.dispose();
@@ -121,6 +126,12 @@ class _AudioOverviewViewerState extends ConsumerState<AudioOverviewViewer> {
                           : l10n.audioModeMonologue,
                     ),
                     visualDensity: VisualDensity.compact,
+                  ),
+                  const SizedBox(width: 4),
+                  IconButton(
+                    icon: const Icon(Icons.ios_share),
+                    tooltip: l10n.exportSheetTitle,
+                    onPressed: _export,
                   ),
                 ],
               ),

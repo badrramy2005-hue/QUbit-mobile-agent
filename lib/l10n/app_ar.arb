@@ -548,6 +548,8 @@
   "@errorExportDirectoryNotSet": {},
   "errorExportWriteFailed": "تعذرت كتابة الملف المصدّر.",
   "@errorExportWriteFailed": {},
+  "errorExportAudioUnavailable": "تصدير الصوت يحتاج ملف تعريف BYOK يدعم تحويل النص إلى كلام مع نموذج صوتي.",
+  "@errorExportAudioUnavailable": {},
   "errorWebSearchFailed": "فشل بحث الويب.",
   "@errorWebSearchFailed": {},
   "errorExtractionFailed": "تعذر استخراج المحتوى من الرابط.",

@@ -96,7 +96,8 @@ class ExternalExportManager {
         throw const ExportDirectoryException('export_write_failed');
       }
     } else if (uri.startsWith('file:')) {
-      final baseDir = Uri.parse(uri).toFilePath();
+      final rawBaseDir = Uri.parse(uri).toFilePath();
+      final baseDir = rawBaseDir.replaceFirst(RegExp(r'[\\/]+$'), '');
       final file = File('$baseDir/$relativeFolder/$fileName');
       await file.parent.create(recursive: true);
       await file.writeAsBytes(bytes, flush: true);

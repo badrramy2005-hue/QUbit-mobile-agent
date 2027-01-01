@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -6,6 +7,7 @@ import '../../../app/di/providers.dart';
 import '../../../core/error/app_failure.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../shared/l10n/error_messages.dart';
+import '../../../shared/widgets/stagger_entrance.dart';
 import '../../audio_overview/domain/audio_script.dart';
 import '../../audio_overview/presentation/audio_overview_player.dart';
 import '../../visuals/presentation/visual_viewer.dart';
@@ -327,12 +329,22 @@ class _StudioPaneState extends ConsumerState<StudioPane> {
                 itemCount: artifacts.length,
                 itemBuilder: (context, index) {
                   final artifact = artifacts[index];
-                  return _ArtifactTile(
-                    artifact: artifact,
-                    onOpen: () => showArtifactViewer(context, ref, artifact),
-                    onExport: () => _showExportSheet(artifact),
-                    onDelete: () => _deleteArtifact(artifact),
-                    onTogglePin: () => _togglePin(artifact),
+                  return StaggerEntrance(
+                    index: index,
+                    child: Hero(
+                      tag: artifactHeroTag(artifact.id),
+                      child: Material(
+                        color: Colors.transparent,
+                        child: _ArtifactTile(
+                          artifact: artifact,
+                          onOpen: () =>
+                              showArtifactViewer(context, ref, artifact),
+                          onExport: () => _showExportSheet(artifact),
+                          onDelete: () => _deleteArtifact(artifact),
+                          onTogglePin: () => _togglePin(artifact),
+                        ),
+                      ),
+                    ),
                   );
                 },
               );
@@ -450,28 +462,87 @@ class _ArtifactTile extends ConsumerWidget {
   }
 }
 
+String artifactHeroTag(String artifactId) => 'studio_artifact_$artifactId';
+
 Future<void> showArtifactViewer(
   BuildContext context,
   WidgetRef ref,
   StudioArtifact artifact,
 ) {
-  return showModalBottomSheet<void>(
-    context: context,
-    showDragHandle: true,
-    isScrollControlled: true,
-    builder: (context) {
-      if (artifact.type == 'audio') {
-        return AudioOverviewViewer(artifact: artifact);
-      }
-      if (artifact.type == 'whiteboard') {
-        return WhiteboardViewer(artifact: artifact);
-      }
-      if (artifact.type == 'image') {
-        return VisualViewer(artifact: artifact);
-      }
-      return _ArtifactViewer(artifact: artifact);
-    },
+  return Navigator.of(context).push<void>(
+    PageRouteBuilder<void>(
+      opaque: false,
+      barrierColor: Colors.black.withValues(alpha: 0.38),
+      barrierDismissible: true,
+      transitionDuration: const Duration(milliseconds: 240),
+      reverseTransitionDuration: const Duration(milliseconds: 200),
+      pageBuilder: (routeContext, animation, secondaryAnimation) =>
+          _ArtifactSheet(artifact: artifact),
+      transitionsBuilder: (context, animation, secondaryAnimation, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+        );
+        return FadeTransition(
+          opacity: curved,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0, 0.08),
+              end: Offset.zero,
+            ).animate(curved),
+            child: child,
+          ),
+        );
+      },
+    ),
   );
+}
+
+class _ArtifactSheet extends StatelessWidget {
+  const _ArtifactSheet({required this.artifact});
+
+  final StudioArtifact artifact;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final Widget viewer;
+    if (artifact.type == 'audio') {
+      viewer = AudioOverviewViewer(artifact: artifact);
+    } else if (artifact.type == 'whiteboard') {
+      viewer = WhiteboardViewer(artifact: artifact);
+    } else if (artifact.type == 'image') {
+      viewer = VisualViewer(artifact: artifact);
+    } else {
+      viewer = _ArtifactViewer(artifact: artifact);
+    }
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: Hero(
+        tag: artifactHeroTag(artifact.id),
+        child: Material(
+          color: theme.colorScheme.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 8),
+              Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.25),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+              ),
+              Flexible(child: viewer),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _ArtifactViewer extends StatelessWidget {
@@ -667,6 +738,7 @@ class _QuizRunnerState extends State<_QuizRunner> {
                             ? _mcqSelections.containsKey(i)
                             : _tfSelections.containsKey(i);
                         if (!hasSelection) return;
+                        HapticFeedback.lightImpact();
                         setState(() => _checked.add(i));
                       },
                 child: Text(l10n.quizCheckAnswer),
